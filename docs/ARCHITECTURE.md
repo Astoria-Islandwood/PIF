@@ -1,0 +1,77 @@
+# Architecture
+
+## The original, as documented
+
+This section describes OpenNT in 1997, from the Walli paper ([REFERENCES.md](REFERENCES.md), R1).
+The next section compares it with the Windows 8 SUA.
+
+```mermaid
+flowchart LR
+    app[POSIX process] -->|calls| dll[PSXDLL.DLL]
+    dll -->|LPC and shared memory| ss[PSXSS.EXE]
+    dll -->|some services handled directly| nt[NT kernel]
+    ss --> nt
+    tty[POSIX.EXE<br/>one per session] ---|tty device| app
+    tty --> con[Console window]
+```
+
+| Component | Documented role |
+| --- | --- |
+| `PSXSS.EXE` | The subsystem server. Manages process relationships and signal delivery. |
+| `POSIX.EXE` | Terminal session manager. One per session; acts as the application's tty. |
+| `PSXDLL.DLL` | Client library. Handles some services itself and talks to the server for others. |
+
+Further points from the same source:
+
+- The Win32 side detects at launch that an image belongs to the POSIX subsystem and passes it
+  on. The server starts with the first POSIX application by default, or at boot if configured.
+- File access uses NTFS through the ordinary I/O manager. There is no container filesystem.
+  Hard links and case-sensitive names are real NTFS features.
+- Permission bits are mapped onto ACL entries. There is no root user and no `/etc/passwd`.
+- Applications are built with the Microsoft compiler and linker behind a `cc`/`c89` wrapper,
+  and the linker marks the image as POSIX.
+
+Microsoft's archived documentation agrees on the three components and the LPC server model for
+the Windows NT 4.0 POSIX subsystem (R3). It adds that the subsystem is registered by a `POSIX`
+value under `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\SubSystems`. For SUA on
+Windows Server 2008 R2 it documents native 64-bit applications, with 32-bit ones supported on
+64-bit Windows (R4).
+
+## Windows 8 SUA, as observed
+
+Details and evidence are in [COMPONENTS.md](research/interix/COMPONENTS.md).
+
+```mermaid
+flowchart LR
+    smss[smss.exe] -->|starts at boot| ss[psxss.exe]
+    app[POSIX process] --> libc[libc or PSXLIBC.DLL]
+    libc --> dll[psxdll.dll]
+    dll -.->|ports and sections, inferred| ss
+    dll --> nt[ntdll.dll]
+    ss --> nt
+    con[posix.exe: console<br/>psxrun.exe: no console] -.->|inferred| ss
+    drv[psxdrv.sys<br/>role unknown]
+```
+
+Solid lines are confirmed by process parentage or import tables. Dotted lines are inferred.
+
+| Aspect | OpenNT 1997 | Windows 8 SUA |
+| --- | --- | --- |
+| Server, client DLL, console manager | Three components | Same three, still present |
+| Server start | First use by default | At boot, by `smss.exe`, on this VM |
+| Session managers | `POSIX.EXE` | `posix.exe`, plus `psxrun.exe` without a console |
+| Kernel driver | Not mentioned | `psxdrv.sys`, running |
+| Transport | LPC and shared memory | INFERRED to be the same, with ALPC added |
+| x64 data model | Not applicable | LP64, by source rewriting |
+
+## Candidates for PIF
+
+These are to be evaluated in M2. None has been selected.
+
+- **A.** Original NT environment-subsystem integration
+- **B.** User-mode compatibility runtime on NT and Windows APIs
+- **C.** Hybrid: a runtime with a separate user-mode subsystem server
+
+Each is assessed on feasibility, public API availability, Windows version compatibility,
+maintenance cost, performance, memory use, security, deployment, testability and
+long-term sustainability.

@@ -1,0 +1,87 @@
+# SUA components on Windows 8
+
+Source: the reference VM, Windows 8 Enterprise x64, build 9200, on 2026-12-28. Hashes were computed on
+the VM and checked again after copying to private storage. Unless marked otherwise, entries are OBSERVED
+on this one installation.
+
+All files are version 6.2.9200.16384, except `PSXLIBC.DLL`, which is 10.0.7063.0 and matches the version
+of the installed Utilities and SDK package.
+
+## Inventory
+
+Paths are relative to `C:\Windows`. "Sub" is the PE subsystem value.
+
+| File | Arch | Sub | Exports | Own description |
+| --- | --- | --- | --- | --- |
+| `posix.exe` | x64 | 3 | 0 | SUA Subsystem Console Session Manager |
+| `psxrun.exe` | x64 | 2 | 0 | SUA Subsystem Nonconsole Session Manager |
+| `System32\psxss.exe` | x64 | 2 | 0 | SUA Subsystem Server |
+| `System32\psxdll.dll` | x64 | 3 | 833 | SUA Subsystem Client DLL |
+| `System32\psxdllsvr.dll` | x64 | 3 | 774 | SUA Subsystem Client DLL |
+| `System32\PSXLIBC.DLL` | x64 | 2 | 937 | Dll for libc |
+| `System32\suares.dll` | x64 | 3 | 0 | SUA Subsystem support DLL |
+| `System32\drivers\psxdrv.sys` | x64 | 1 | 0 | SUA Subsystem Driver |
+| `SysWOW64\psxdll.dll` | x86 | 3 | 829 | SUA Subsystem Client DLL |
+| `SysWOW64\psxdllsvr.dll` | x86 | 3 | 769 | SUA Subsystem Client DLL |
+| `SysWOW64\PSXLIBC.DLL` | x86 | 2 | 609 | Dll for libc |
+| `SysWOW64\posixsscom.dll` | x86 | 2 | 8 | SUA Subsystem Client DLL |
+
+Below `C:\Windows\SUA` there are 8058 files, including 124 x64 and 223 x86 images with PE subsystem
+value 7. Three files could not be read and were not classified.
+
+## What the imports show
+
+An import shows that a component can call a function. It does not show when or why.
+
+| Component | Imports | Reading |
+| --- | --- | --- |
+| `psxdll.dll`, `psxdllsvr.dll` | `ntdll.dll` only | The client side does not depend on Win32 DLLs |
+| `PSXLIBC.DLL` | `psxdll.dll` only | The C library is layered on the client DLL |
+| `psxss.exe` | 15 DLLs, including `ntdll`, `kernel32`, `advapi32`, `samlib` and `ws2_32` | The server uses Win32 services as well as native ones |
+| `posix.exe`, `psxrun.exe` | `kernel32`, `user32`, `ntdll` and others | Win32 programs that bridge to the subsystem |
+| `posixsscom.dll` | `kernel32`, `msvcrt`, `ntdll` | Win32 code that talks to the server |
+| `psxdrv.sys` | `ntoskrnl.exe` only, 32 functions | Creates a device, manages pools and lookaside lists, sets security |
+
+- **Transport.** `psxdll.dll` imports the classic port calls `NtConnectPort` and
+  `NtRequestWaitReplyPort`. `psxss.exe` imports both the classic and the ALPC server calls. Both sides
+  import section-mapping calls. INFERRED: ports and shared memory are still the transport, as in 1997.
+- **Process creation.** `psxdll.dll` imports `RtlCloneUserProcess` and `RtlCreateUserProcess`. INFERRED:
+  the first implements `fork()`.
+- **Signals.** `psxss.exe` imports `NtQueueApcThread` and the thread-context calls. HYPOTHESIS: these
+  deliver signals.
+- **Driver.** `psxdrv.sys` is registered as a file-system driver with demand start, and it was running.
+  It imports no `FsRtl` or filter-manager functions, so a full filesystem driver is unlikely (INFERRED).
+  Its purpose is UNKNOWN.
+- **`posixsscom.dll`** exports functions including `ConnectToPSXSS`, `RequestToPSXSS`,
+  `WaitForNotification`, `SuspendProcess` and `ResumeProcess`. HYPOTHESIS: it supports the Visual Studio
+  debugger add-in.
+- **`psxdllsvr.dll`** resembles `psxdll.dll` closely in imports and export count. Its purpose is UNKNOWN.
+
+## Startup
+
+CONFIRMED on this VM:
+
+- `Session Manager\SubSystems` has `Posix = %SystemRoot%\system32\psxss.exe`. Both `Required` and
+  `Optional` name `Posix`, and `PosixSingleInstance` is 1.
+- `psxss.exe` runs in session 0. Its parent is `smss.exe`, and it started 8 seconds after boot.
+- `init`, `inetd` and `cron` were running in session 0.
+
+OpenNT in 1997 started the server on first use by default. Here it starts at boot, which fits the
+`Required` entry. Whether that entry is the installer's default or a later change is UNKNOWN.
+
+## SHA-256
+
+| File | SHA-256 |
+| --- | --- |
+| `posix.exe` | `2f5e2a5f8afe60a39afe3e95ae0dc20323d7631ba40d18e898b3360a4c7d9ae8` |
+| `psxrun.exe` | `b78c036e537c7247fe8252a9f87fef24310803e43843a7d706421037f43aa872` |
+| `System32\psxdll.dll` | `33a9763c300d0bfc53e829258c16b6152693cea8adbcad0efaf65c11f791bdf2` |
+| `System32\psxdllsvr.dll` | `a3fad24fc5878a1828a5c3a0abd87da91e3f787919cabee69671679b1b1216e2` |
+| `System32\PSXLIBC.DLL` | `0226eb0c83ab7074631f3ef5889f5345e2adad9255e5ed172bd8fad31dc4543c` |
+| `System32\psxss.exe` | `bd22ae29fe5dd20b8540c7512eeae5594e064a5a9ee2a5f2b7f6b9a96beec7b6` |
+| `System32\suares.dll` | `739be74a5d5291ec7503cc5e7260efb0eca828745d7a7a2dfbc340ff32bd55bf` |
+| `System32\drivers\psxdrv.sys` | `f1f5f6bb2b14d626433b8049a587f6ef81095404be27cb5bf013c1fcb2964727` |
+| `SysWOW64\posixsscom.dll` | `ef3328922e5c6964f96132482626b88eb490d98f226b1a3450ee0a7f178c0ba3` |
+| `SysWOW64\psxdll.dll` | `ff9123a70ca47fe93b2f8bd1ede38aa5ed65a04c5675fb74779639fcf6230253` |
+| `SysWOW64\psxdllsvr.dll` | `834c12c2b1d5552c61951767c3543152c59acd34b49be5dab0e031383f88eaed` |
+| `SysWOW64\PSXLIBC.DLL` | `7762bf3e561d9d726ca7d1aa9578a395c1c9249791c2a896c31ecb7e1ff06374` |

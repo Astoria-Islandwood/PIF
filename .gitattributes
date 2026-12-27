@@ -1,0 +1,6 @@
+* text=auto
+# Files that are copied to the UNIX side of the reference VM
+*.c   text eol=lf
+*.h   text eol=lf
+*.sh  text eol=lf
+*.ps1 text eol=crlf

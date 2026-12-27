@@ -1,0 +1,44 @@
+# Build output
+/build/
+/out/
+*.obj
+*.o
+*.lib
+*.a
+*.pdb
+*.ilk
+*.exp
+
+# Never commit binaries: reference components are proprietary (see CLAUDE.md)
+*.exe
+*.dll
+*.sys
+*.cab
+*.msi
+*.msu
+*.iso
+
+# Analysis databases, dumps and traces belong in PIF-Research
+*.idb
+*.i64
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+*.dmp
+*.etl
+*.log
+
+# Credentials and private notes
+*.pem
+*.key
+*.ppk
+.env
+*.local.md
+
+# Editors and tools
+.vs/
+.vscode/
+CMakeUserPresets.json
+.claude/settings.local.json

@@ -1,0 +1,59 @@
+probe.version=2
+sizeof.int=4
+sizeof.long=8
+sizeof.pointer=8
+sizeof.size_t=8
+sizeof.pid_t=4
+sizeof.uid_t=4
+sizeof.mode_t=4
+sizeof.off_t=8
+sizeof.ino_t=8
+sizeof.struct_stat=232
+errno.ENOENT=2
+errno.EBADF=9
+errno.EEXIST=17
+errno.EPIPE=32
+uname.negative=0
+uname.sysname=Interix
+uname.release=6.2
+uname.version=10.0.7063.0
+uname.machine=authenticamd
+uname.nodename.length=15
+getpid.positive=yes
+getpid.stable=yes
+getppid.positive=yes
+getuid.zero=no
+getuid.equals_geteuid=yes
+getenv.PIF_PROBE=expected
+getenv.unset=(null)
+fork.exited=yes
+fork.child_getppid_is_parent=yes
+fork.child_getpid_differs=yes
+open.missing=-1 errno=2 (No such file or directory)
+open.create.fd=3
+open.exclusive_existing=-1 errno=17 (File exists)
+write.file=9
+read.write_only_fd=-1 errno=9 (Bad file descriptor)
+close.first=0
+close.second=-1 errno=9 (Bad file descriptor)
+write.closed_fd=-1 errno=9 (Bad file descriptor)
+read.file=9
+read.file.matches=yes
+read.end_of_file=0
+stat.file=0
+stat.file.permissions=0644
+stat.file.is_regular=yes
+stat.file.size=9
+stat.file.links=1
+stat.file.inode_nonzero=yes
+stat.file.owner_is_caller=yes
+stat.directory=0
+stat.directory.is_directory=yes
+stat.missing=-1 errno=2 (No such file or directory)
+pipe.distinct_fds=yes
+pipe.write=3
+pipe.read=3
+pipe.read.matches=yes
+pipe.read_no_writers=0
+pipe.write_no_readers=-1 errno=32 (Broken pipe)
+probe.setup_failures=0
