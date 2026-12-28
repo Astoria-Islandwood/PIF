@@ -6,18 +6,23 @@
 recommends accepting M0 and authorizing M1. The owner has not started M1.
 
 The owner then asked for one more M0 study: the [x64 `struct stat` of SUA](research/interix/SUA-X64-STAT-LAYOUT.md).
-[Codex approved the layout](reviews/M0-STAT-REVIEW.md) as the historical reference. Its three P3 findings are
-[corrected](reviews/M0-RESPONSE.md#stat-study) and await verification. ADR-001 stays Proposed.
+[Codex approved the layout](reviews/M0-STAT-REVIEW.md) as the historical reference, and verified the
+[corrections](reviews/M0-RESPONSE.md#stat-study) to STAT-01 to STAT-03 at `adada8b`. The original SUA x64 behaviour,
+including its date and block-count quirks, is the compatibility baseline. ADR-001 stays Proposed.
+
+The [fourth review](reviews/M0-REVIEW-R4.md) verified STAT-01 to STAT-03 and ABI-07, and again recommends accepting M0.
+[ABI-06](reviews/M0-REVIEW-R4.md#abi-06) stays open at P3: a listing can still pass when bare bytes replace the
+instructions that set up the arguments, or when a second operand is missing. The recorded measurements are not affected.
 
 ## Next tasks
 
-1. Codex: verify STAT-01 to STAT-03. Owner: accept the `struct stat` study.
+1. Finish ABI-06 in both runners, with a regression test for each of the two cases above, on Windows and SUA. Owner:
+   accept M0 and the `struct stat` study.
 2. Owner: say when M1 may start. Nothing in M1 begins before that.
-3. Fix the two open P3 issues in the ABI runners, ABI-06 and ABI-07 ([register](reviews/OPEN-ISSUES.md)).
-4. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
-5. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
-6. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
-7. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
+3. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
+4. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
+5. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
+6. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
    requires. The data model (Q10) must be settled before M3 fixes any public type. M1 does not depend on it.
 
 ## Blockers
@@ -157,3 +162,18 @@ The checker rejected 20 damaged logs.
 
 - Mark a calculated limit as calculated until both sides of it have been measured.
 - Test a checker with damaged input. The first draft accepted a damaged log, because it tolerated a few missing bytes.
+
+### 2026-12-28, seventh session: ABI-06 and ABI-07
+
+**Completed.** Both ABI runners now check listings byte by byte, and the Windows runner checks the compiler version. New:
+`check_listing.awk` and `Test-HostAbiRunner.ps1`. No measurement, fixture or decision was changed.
+
+**Tests run**
+
+- Windows, PowerShell 7 and 5.1: the runner passes, and its self-test ends with `failures=0`. The self-test covers 58 cut
+  listings and 50 listings with one line removed, for x64 and x86.
+- SUA on the VM: the runner passes with `failures=0 changed_observations=0`, and its self-test with `failures=0`. The
+  self-test covers eight damaged runs, 117 cut listings and 109 listings with one line removed.
+
+**Lesson.** Weaken the checker on purpose to test its self-test. One of four weakened runners passed at first, because
+every case for that rule also broke another rule. The fourth review then found two more damaged listings that pass.

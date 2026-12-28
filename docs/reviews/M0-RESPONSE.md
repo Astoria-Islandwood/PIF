@@ -96,3 +96,25 @@ skipped two files. The first draft of the checker accepted one damaged log. Both
 
 **Not done.** The code that computes the dates and the block count was not located, since that is server analysis for M1.
 ADR-001 stays Proposed and unchanged.
+
+## Third review: ABI-06 and ABI-07
+
+2026-12-28. Reviewed state: working tree over `adada8b`. Both findings in the [third review](M0-REVIEW-R3.md) are correct.
+They concern only how the scripts judge a run. No measurement, fixture or conclusion changed.
+
+| ID | Correction | Check and result |
+| --- | --- | --- |
+| ABI-06 | Both runners now compare the listing with the symbol table of the object. They require [every byte of the five functions](../../tests/abi/README.md#complete-listings), the operands, and the two studied calls. | Complete listings pass on both systems. Rejected: empty listings, names with returns or first instructions only, missing operands, and every listing cut before any line or with any one line removed (117 cuts and 109 removed lines on SUA). |
+| ABI-07 | The host runner requires exactly one numeric version per program. It must be the version of the `cl.exe` that built it, and that file must belong to the requested toolset. | On Windows, rejected: a missing, empty, malformed, incorrect or repeated version, a correct one beside a wrong one, and a compiler from another toolset. On SUA, where the version was already a compared record, a missing, malformed, repeated or incorrect one is rejected too. |
+
+**Self-tests.** The Windows runner now has one too, [`Test-HostAbiRunner.ps1`](../../tests/abi/Test-HostAbiRunner.ps1). It
+passes in PowerShell 7 and 5.1. It repeats both of the review's reproductions as complete runs. Four weakened copies of the
+runner were used to test the self-test. It missed one of them, which ignored missing operands, so a case for that was added.
+
+**Limit.** The check does not judge where the arguments are. That still needs a reader.
+
+**After the fourth review.** ABI-07 is verified. ABI-06 [stays open](M0-REVIEW-R4.md#abi-06), and the finding is correct: the
+check counts a line of bare bytes even without an instruction above it, and it accepts a missing second operand. Not
+corrected yet.
+
+**Also from the fourth review.** Codex verified STAT-01 to STAT-03 at `adada8b`.

@@ -88,17 +88,19 @@ run_variant() # name, fixture, machine, front end, options...
     [ $failures -eq $before ] && echo "pass $name: machine $machine, $(wc -l < "$name.txt") records"
 }
 
-compile_calls() # x86 or amd64, machine
+compile_calls() # x86 or amd64, machine, prefix of C names
 {
     rm -f abi_calls.o
     cc -m $1 -O -c abi_calls.c && mv abi_calls.o "calls-$1.o" || { fail "calls-$1: did not compile"; return; }
     [ "$(header_field "calls-$1.o" machine)" = "$2" ] || fail "calls-$1: machine is not $2"
+    dumpbin.exe /symbols "calls-$1.o" < /dev/null | tr -d '\r' > "calls-$1.symbols"
     dumpbin.exe /disasm "calls-$1.o" < /dev/null | tr -d '\r' > "calls-$1.txt"
-    for function in receive_fixed call_fixed call_variadic return_eight return_sixteen; do
-        grep "^_\{0,1\}$function:" "calls-$1.txt" > /dev/null || { fail "calls-$1: no listing of $function"; return; }
-    done
-    [ $(grep -c ' ret' "calls-$1.txt") -ge 5 ] || { fail "calls-$1: incomplete listing"; return; }
-    echo "pass calls-$1: all five functions are in the listing"
+    if awk -v prefix="$3" -f "$here/check_listing.awk" "calls-$1.symbols" "calls-$1.txt" > "calls-$1.problems"; then
+        echo "pass calls-$1: the listing shows every byte of the five functions"
+    else
+        cat "calls-$1.problems"
+        fail "calls-$1: incomplete listing"
+    fi
 }
 
 # Which of the compiler's own types "long" and "long long" became, from the
@@ -121,7 +123,7 @@ use_compiler "$VC/VC/bin"
 run_variant x86 x86 14C cc -m x86
 run_variant x86-O x86 14C cc -m x86 -O
 run_variant x86-c89 x86 14C c89 -m x86 -D_ALL_SOURCE
-compile_calls x86 14C
+compile_calls x86 14C _
 rm -f long_overload.o
 if cc -m x86 -c long_overload.cpp; then
     check_overload_names long_overload.o '?which@@YAHJ@Z' '?which@@YAH_J@Z' &&
@@ -135,7 +137,7 @@ run_variant amd64 amd64 8664 cc -m amd64
 run_variant amd64-O amd64 8664 cc -m amd64 -O
 run_variant amd64-c89 amd64 8664 c89 -m amd64 -D_ALL_SOURCE
 run_variant amd64-nol2ll amd64-nol2ll 8664 cc -m amd64 -N nol2ll
-compile_calls amd64 8664
+compile_calls amd64 8664 ''
 rm -f long_overload.o
 # The control shows that the file compiles as such, so that a failure of the
 # complete file has to come from the second overload.

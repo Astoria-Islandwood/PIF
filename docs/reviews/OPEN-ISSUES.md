@@ -5,18 +5,20 @@
 ## SUA x64 stat study
 
 M0 research addendum, working tree over `ec1fba8`. [Independent evidence](M0-STAT-REVIEW.md#8-independent-build-and-test-results).
+Codex verified the three [corrections](M0-RESPONSE.md#stat-study) at `adada8b` against the saved reference run.
+The [verification record](M0-REVIEW-R4.md#stat-corrections) distinguishes the measured boundary from the inferred calculation.
 
 | ID | Severity | State | Impact and evidence | Correction and regression |
 | --- | --- | --- | --- | --- |
-| [STAT-01](M0-STAT-REVIEW.md#stat-01--p3--the-first-incorrect-count-is-predicted) | P3 | OPEN | The first incorrect count is predicted. | Treat the first block wrap as a prediction. Verify the two adjacent sizes on each side. |
-| [STAT-02](M0-STAT-REVIEW.md#stat-02--p3--the-adr-comparison-extends-the-rule-to-a-different-failure) | P3 | OPEN | The ADR comparison extends the rule to a different failure. | Separate conversion overflow and partial writes on an invalid destination. Check each failure independently. |
-| [STAT-03](M0-STAT-REVIEW.md#stat-03--p3--the-checker-covers-a-subset-of-the-archive) | P3 | OPEN | The checker covers a subset of the archive. | Specify the 395-check coverage. Check all groups, individual fills, fault results and masks. |
+| [STAT-01](M0-STAT-REVIEW.md#stat-01--p3--the-first-incorrect-count-is-predicted) | P3 | VERIFIED BY CODEX | The first incorrect count was predicted. | Both sides measured. One extra byte at 4,294,966,785 bytes changed 8,388,607 blocks to zero on ordinary and sparse files. |
+| [STAT-02](M0-STAT-REVIEW.md#stat-02--p3--the-adr-comparison-extends-the-rule-to-a-different-failure) | P3 | VERIFIED BY CODEX | The ADR comparison conflated conversion and delivery. | Checked successful date wrapping in valid memory and partial writes with error 14 at 84 accessible bytes for all three functions. |
+| [STAT-03](M0-STAT-REVIEW.md#stat-03--p3--the-checker-covers-a-subset-of-the-archive) | P3 | VERIFIED BY CODEX | The original checker covered a subset of the archive. | Coverage documented. The new audit passed 3,713 checks and rejected all 20 damaged copies. |
 
 ## ABI addendum
 
 Codex verified ABI-01 through ABI-05 against the [third review snapshot](M0-REVIEW-R3.md#2-reviewed-git-revision-and-working-tree-state).
 The [verification table](M0-REVIEW-R3.md#7-implementation-findings) links each correction to its regression test.
-ABI-06 and ABI-07 are M0 follow-ups. The clean measurements were checked independently.
+The [fourth review](M0-REVIEW-R4.md#7-implementation-findings) verified ABI-07. ABI-06 remains an M0 follow-up.
 
 | ID | Severity | State | Observed impact and evidence | Required correction and regression |
 | --- | --- | --- | --- | --- |
@@ -25,8 +27,8 @@ ABI-06 and ABI-07 are M0 follow-ups. The clean measurements were checked indepen
 | [ABI-03](../research/codex/ABI-REVIEW.md#abi-03--p2--the-mismatch-experiment-combines-unrelated-failures) | P2 | VERIFIED BY CODEX | The mismatch run feeds eight-byte limit expressions to four-byte variadic reads. | Isolate the library mismatch. Use correctly typed arguments in two translation units. Repeat the width check and positive controls. |
 | [ABI-04](../research/codex/ABI-REVIEW.md#abi-04--p3--the-host-success-count-covers-a-subset-of-the-evidence) | P3 | VERIFIED BY CODEX | Host success can conceal a missing Clang property or empty disassembly. | Check all mandatory properties and file contents. Repeat both negative controls. Report tool availability separately. |
 | [ABI-05](../research/codex/ABI-REVIEW.md#abi-05--p3--some-documentation-generalizes-beyond-the-experiment) | P3 | VERIFIED BY CODEX | The summary extends specific results to all callers. Several aliases lack definition-level evidence. | Publish the effective aliases and limit statements to the flags, structures and call shapes tested. Compare the supported builds with the deliberate mismatch. |
-| [ABI-06](M0-REVIEW-R3.md#abi-06--p3--truncated-listings-can-pass-both-runners) | P3 | OPEN | Both ABI runners accept truncated listings with the argument setup missing. | Require call evidence or mark it incomplete. Repeat both partial and empty listing controls. |
-| [ABI-07](M0-REVIEW-R3.md#abi-07--p3--the-host-ignores-invalid-compiler-versions) | P3 | OPEN | The host accepts duplicate nonnumeric compiler versions. | Require a single consistent numeric version. Test absent, invalid, duplicate and incorrect values. |
+| [ABI-06](M0-REVIEW-R4.md#abi-06) | P3 | OPEN | The original cuts now fail. A listing can still lose the readable argument setup while retaining the bytes. | Reject orphan byte lines and missing second operands or report the evidence as incomplete. Preserve genuine continuations and the existing controls. |
+| [ABI-07](M0-REVIEW-R4.md#abi-07) | P3 | VERIFIED BY CODEX | The host used to accept duplicate nonnumeric compiler versions. | All four host probe outputs matched the compiler. Both PowerShell self-tests rejected absent, invalid, duplicate and incorrect versions. |
 
 ## Original M0 findings
 

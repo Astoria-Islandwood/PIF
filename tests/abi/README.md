@@ -11,7 +11,8 @@ These files measure the data model and ABI of a compiler. The results are explai
 | `abi_calls.c` | Compiled and disassembled to show how arguments are passed. Never run |
 | `long_overload.cpp` | Compiled only. Fails if `long` was rewritten to `long long` |
 | `expected/` | Observed records. `amd64-nol2ll` is a deliberate mismatch, built without `l2ll` |
-| `check_runner.sh` | Checks that the SUA runner notices missing or wrong evidence |
+| `check_listing.awk` | Checks that a listing of `abi_calls.c` is complete. Used by the SUA runner |
+| `check_runner.sh`, `Test-HostAbiRunner.ps1` | Check that the SUA runner and the Windows runner notice missing or wrong evidence |
 
 The C code is C89 plus `long long`, which is one of the types under test.
 
@@ -30,9 +31,9 @@ Copy this directory to an NTFS volume with LF line endings, then run in a Window
 finished failures=0 changed_observations=0
 ```
 
-`failures` includes missing evidence, such as an empty listing. `changed_observations` counts records of the mismatched
-build that differ. Its library calls are undefined, so such a change means that the documentation needs another look,
-not that a test failed.
+`failures` includes missing evidence, such as a listing that is [not complete](#complete-listings).
+`changed_observations` counts records of the mismatched build that differ. Its library calls are undefined, so such a
+change means that the documentation needs another look, not that a test failed.
 
 The script puts the VS 2012 compiler for the target first in `PATH` and names it in `C89_COMPILER`. It then compiles
 the files one by one and links them, once with each of these commands:
@@ -46,7 +47,10 @@ the files one by one and links them, once with each of these commands:
 | `amd64-nol2ll` | `cc -m amd64 -N nol2ll` | `sua-6.2-amd64-nol2ll` |
 | `default` | `cc` | `sua-6.2-amd64` |
 
-After a change to the runner, start `check_runner.sh` in the same way. It takes about four minutes.
+The compiler version is one of the compared records, so a missing, malformed, repeated or other version is a failure.
+The records are for VS 2012, version 1700.
+
+After a change to the runner, start `check_runner.sh` in the same way. It takes about six minutes.
 
 ## Windows
 
@@ -57,3 +61,31 @@ After a change to the runner, start `check_runner.sh` in the same way. It takes 
 This builds with MSVC 14.51 for x64 and x86, without and with optimization. It also asks Clang's front end for the data
 model of four targets. Only `finished failures=0 skipped=0` is a complete pass. A step is skipped, and counted, when
 Clang's front end is not installed. Delete the work directory afterwards.
+
+The compiler version is not in `expected/`, because it differs between toolsets. Instead, each program must print exactly
+one, and it must be the version of the `cl.exe` that built it. That file must belong to the requested toolset.
+
+After a change to the runner, run its self-test, which takes about half a minute. It must end with `finished failures=0`:
+
+```powershell
+.\Test-HostAbiRunner.ps1 -WorkDirectory $env:TEMP\pif-abi-check
+```
+
+It uses the option `-CheckOnly`, which checks the evidence of an earlier run again without building anything.
+
+## Complete listings
+
+Each function in `abi_calls.c` gets its own section, and the symbol table of the object gives the length of that section.
+Both runners accept a listing only if:
+
+- it contains the five functions, once each, and no others;
+- it shows every byte of each function without a gap, up to the length in the symbol table;
+- every instruction that needs operands has at least one;
+- `call_fixed` calls `fixed` once, `call_variadic` calls `variadic` once, and there are no other calls.
+
+Known gap ([ABI-06](../../docs/reviews/M0-REVIEW-R4.md#abi-06)): a listing still passes when bare bytes replace the
+instructions before a call, or when an instruction lacks its second operand. So a pass does not yet prove that the listing
+is readable throughout.
+
+The rules also do not judge where the arguments are: a person has to read that in the
+listing, as was done for [HISTORICAL-ABI.md](../../docs/research/interix/HISTORICAL-ABI.md#calling-conventions).

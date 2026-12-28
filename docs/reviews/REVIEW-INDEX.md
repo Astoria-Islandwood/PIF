@@ -7,8 +7,13 @@
 | [M0 ABI addendum](../research/codex/ABI-REVIEW.md) | `7befedc` | REQUEST CHANGES | [ABI findings](OPEN-ISSUES.md#abi-addendum) |
 | [M0 and ABI corrections](M0-REVIEW-R3.md) | [Working tree over `7befedc`](../research/codex/M0-R3-LOG.md#r3-1-snapshot) | APPROVE | [Two P3 follow-ups](OPEN-ISSUES.md#abi-addendum) |
 | [M0 SUA x64 stat study](M0-STAT-REVIEW.md) | [Working tree over `ec1fba8`](M0-STAT-REVIEW.md#2-reviewed-git-revision-and-working-tree-state) | APPROVE | [Evidence qualifications](OPEN-ISSUES.md#sua-x64-stat-study) |
+| [M0 stat and ABI verification](M0-REVIEW-R4.md) | [Working tree over `adada8b`](M0-REVIEW-R4.md#2-reviewed-git-revision-and-working-tree-state) | APPROVE | [ABI-06 remains open at P3](M0-REVIEW-R4.md#abi-06) |
 
 ## Review session log
+
+2026-12-28 · M0 follow-up. Codex verified STAT-01 through STAT-03 at `adada8b` and ABI-07 in the
+working tree. Both Windows shells passed the supplied tests. Additional controls showed that raw
+bytes can replace the instructions describing argument setup. [Evidence and reproduction](M0-REVIEW-R4.md#7-implementation-findings)
 
 2026-12-28 · M0 addendum. IDA confirmed all 15 field stores. Independent analysis reproduced 395 checks
 and verified both successful protected-page sweeps. The original x64 behaviour is the recommended
