@@ -65,7 +65,7 @@ Clang's front end is not installed. Delete the work directory afterwards.
 The compiler version is not in `expected/`, because it differs between toolsets. Instead, each program must print exactly
 one, and it must be the version of the `cl.exe` that built it. That file must belong to the requested toolset.
 
-After a change to the runner, run its self-test, which takes about half a minute. It must end with `finished failures=0`:
+After a change to the runner, run its self-test, which takes about a minute. It must end with `finished failures=0`:
 
 ```powershell
 .\Test-HostAbiRunner.ps1 -WorkDirectory $env:TEMP\pif-abi-check
@@ -76,16 +76,21 @@ It uses the option `-CheckOnly`, which checks the evidence of an earlier run aga
 ## Complete listings
 
 Each function in `abi_calls.c` gets its own section, and the symbol table of the object gives the length of that section.
-Both runners accept a listing only if:
+`dumpbin` prints the listing twice, with and without the bytes. Both runners accept it only if:
 
 - it contains the five functions, once each, and no others;
 - it shows every byte of each function without a gap, up to the length in the symbol table;
-- every instruction that needs operands has at least one;
+- a row of bare bytes follows directly after a full row of 6 bytes, which is how `dumpbin` continues a long instruction;
+- both listings have the same instructions, with the same operands, at the same addresses;
+- every instruction has as many operands as it needs;
 - `call_fixed` calls `fixed` once, `call_variadic` calls `variadic` once, and there are no other calls.
 
-Known gap ([ABI-06](../../docs/reviews/M0-REVIEW-R4.md#abi-06)): a listing still passes when bare bytes replace the
-instructions before a call, or when an instruction lacks its second operand. So a pass does not yet prove that the listing
-is readable throughout.
+The runners know the operand count only for instructions like those in this file. A new compiler may need an addition.
 
-The rules also do not judge where the arguments are: a person has to read that in the
-listing, as was done for [HISTORICAL-ABI.md](../../docs/research/interix/HISTORICAL-ABI.md#calling-conventions).
+The runners check byte coverage and agreement between the two listings. If both omit the same instruction, the checks can
+miss it: its bytes can pass as the continuation of the instruction before it. The
+[fifth review](../../docs/reviews/M0-REVIEW-R5.md#limit-of-the-comparison) shows this with an edit to both listings. It found
+no such damage in the genuine ones.
+
+The rules do not judge where the arguments are: a person has to read that, as was done for
+[HISTORICAL-ABI.md](../../docs/research/interix/HISTORICAL-ABI.md#calling-conventions).

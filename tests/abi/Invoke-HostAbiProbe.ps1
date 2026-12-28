@@ -22,12 +22,27 @@ param(
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
-# Problems that make a listing of abi_calls.c unusable as evidence. Same rules as check_listing.awk: every
-# byte of the five functions, an operand for each instruction that needs one, and the two studied calls.
-function Get-ListingProblem([string[]] $Symbols, [string[]] $Listing, [string] $Prefix) {
-    $wanted = 'receive_fixed', 'call_fixed', 'call_variadic', 'return_eight', 'return_sixteen' | ForEach-Object { "$Prefix$_" }
+# Whether an instruction has all its operands. Enough for the instructions of abi_calls.c: one that is not named
+# here needs two operands.
+function Test-Instruction([string] $Mnemonic, [string] $Operands) {
+    $wanted = switch -CaseSensitive -Regex ($Mnemonic) {
+        '^(ret|nop|leave|cdq|cqo|cwde)$' { 0; break }
+        '^(call|push|pop|neg|not|inc|dec|j[a-z]+|set[a-z]+)$' { 1; break }
+        default { 2 }
+    }
+    $parts = @(if ($Operands) { $Operands.Split(',') })
+    $bad = @($parts | Where-Object { $_ -notmatch '[\]@\w]$' -or $_.Split('[').Count -ne $_.Split(']').Count })
+    $parts.Count -eq $wanted -and $bad.Count -eq 0
+}
+
+# Problems that make a listing of abi_calls.c unusable as evidence. Same rules as check_listing.awk: every byte
+# of the five functions, an instruction for all bytes, the same instructions as the listing without bytes in
+# $Text, all operands, and the two studied calls.
+function Get-ListingProblem([string[]] $Symbols, [string[]] $Text, [string[]] $Listing, [string] $Prefix) {
+    $wanted = 'receive_fixed', 'call_fixed', 'call_variadic', 'return_eight', 'return_sixteen' |
+        ForEach-Object { "$Prefix$_" }
     $target = @{ "${Prefix}call_fixed" = "${Prefix}fixed"; "${Prefix}call_variadic" = "${Prefix}variadic" }
-    $sectionLength = @{}; $size = @{}; $listed = @{}; $calls = @{}
+    $sectionLength = @{}; $size = @{}; $listed = @{}; $calls = @{}; $expected = @{}; $found = @{}; $instructions = @{}
     foreach ($line in $Symbols) {
         if ($line -cmatch '^[0-9A-F]+ ([0-9A-F]{8}) (SECT[0-9A-F]+) +(.*)$') {
             $section = $Matches[2]
@@ -39,49 +54,74 @@ function Get-ListingProblem([string[]] $Symbols, [string[]] $Listing, [string] $
             $sectionLength[$section] = [Convert]::ToInt32($Matches[1], 16)
         }
     }
-    $name = ''; $position = 0
-    foreach ($line in @($Listing) + '') {
-        $isLabel = $line -cmatch '^([^ ].*):$'
-        if ($isLabel -or $line -notmatch '\S') {
-            if ($name -and $position -ne $size[$name]) { "${name}: $position of $($size[$name]) bytes listed" }
-            $name = ''
-            if ($isLabel) {
-                $name = $Matches[1]; $position = 0
-                if ($wanted -cnotcontains $name) { "${name}: unexpected function in the listing" }
-                if ($listed[$name]) { "${name}: listed twice" }
-                $listed[$name] = $true
+    foreach ($part in 'text', 'bytes') {
+        $name = ''; $position = 0; $row = 0
+        foreach ($line in @(if ($part -eq 'text') { $Text } else { $Listing }) + '') {
+            $isLabel = $line -cmatch '^([^ ].*):$'
+            if ($isLabel -or $line -notmatch '\S') {
+                if ($name -and $part -eq 'bytes' -and $position -ne $size[$name]) {
+                    "${name}: $position of $($size[$name]) bytes listed"
+                }
+                $name = ''
+                if ($isLabel) {
+                    $name = $Matches[1]; $position = 0; $row = 0
+                    if ($wanted -cnotcontains $name) { "${name}: unexpected function in the listing" }
+                    if ($listed["$part $name"]) { "${name}: listed twice" }
+                    $listed["$part $name"] = $true
+                }
+                continue
             }
-        } elseif (-not $name) {
-            continue
-        } elseif ($line -cmatch '^ +([0-9A-F]+):((?: [0-9A-F]{2})+) +([a-z]\S*) *(.*)$') {
-            $address = [Convert]::ToInt64($Matches[1], 16); $bytes = $Matches[2].Length / 3
-            $mnemonic = $Matches[3]; $operands = $Matches[4]
-            if ($address -ne $position) { "${name}: gap or overlap at byte $position" }
-            $position = $address + $bytes
-            if (-not $operands -and $mnemonic -cmatch '^(ret|nop|leave|cdq|cqo|cwde)$') { continue }
-            if ($operands -notmatch '[\]@\w]$' -or $operands.Split('[').Count -ne $operands.Split(']').Count) {
-                "${name}: incomplete instruction: $line"
-            }
-            if ($mnemonic -ceq 'call') {
-                $calls[$name] = 1 + $calls[$name]
-                if ($operands -cne $target[$name]) { "${name}: unexpected call: $line" }
-            }
-        } elseif ($line -cmatch '^ +([0-9A-F]{2}(?: [0-9A-F]{2})*) *$') {
-            $position += ($Matches[1].Length + 1) / 3        # more bytes of the instruction above
-        } else { "${name}: unreadable line: $line" }
+            if (-not $name) { continue }
+            # $row is the number of bytes in the row above. An instruction goes on in the next row only if its
+            # own row is full, with 6 bytes.
+            $above = $row; $row = 0
+            if ($part -eq 'bytes' -and $line -cmatch '^ +([0-9A-F]{2}(?: [0-9A-F]{2})*) *$') {
+                $row = ($Matches[1].Length + 1) / 3
+                if ($above -ne 6) { "${name}: bytes without an instruction: $line" }
+                $position += $row
+            } elseif ($line -cmatch '^ +([0-9A-F]+):((?: [0-9A-F]{2})*) +([a-z]\S*) *(.*)$' -and
+                ($part -eq 'bytes') -eq ($Matches[2] -ne '')) {
+                $address = [Convert]::ToInt64($Matches[1], 16); $row = $Matches[2].Length / 3
+                $mnemonic = $Matches[3]; $operands = $Matches[4].Trim()
+                if (-not (Test-Instruction $mnemonic $operands)) { "${name}: incomplete instruction: $line" }
+                if ($part -eq 'text') {
+                    $instructions["$name $address"] = "$mnemonic $operands"
+                    $expected[$name] = 1 + $expected[$name]
+                    continue
+                }
+                if ($address -ne $position) { "${name}: gap or overlap at byte $position" }
+                $position = $address + $row
+                if ($instructions["$name $address"] -cne "$mnemonic $operands") {
+                    "${name}: differs from the listing without bytes: $line"
+                }
+                $found[$name] = 1 + $found[$name]
+                if ($mnemonic -ceq 'call') {
+                    $calls[$name] = 1 + $calls[$name]
+                    if ($operands -cne $target[$name]) { "${name}: unexpected call: $line" }
+                }
+            } else { "${name}: unreadable line: $line" }
+        }
     }
     foreach ($name in $wanted) {
         if (-not $size[$name]) { "${name}: no length in the symbol table" }
-        if (-not $listed[$name]) { "${name}: not listed" }
-        if ($target[$name] -and $calls[$name] -ne 1) { "${name}: expected one call of $($target[$name]), found $(0 + $calls[$name])" }
+        if (-not $listed["text $name"]) { "${name}: not in the listing without bytes" }
+        if (-not $listed["bytes $name"]) { "${name}: not listed" }
+        if ($found[$name] -ne $expected[$name]) {
+            "${name}: $(0 + $found[$name]) of $(0 + $expected[$name]) instructions listed"
+        }
+        if ($target[$name] -and $calls[$name] -ne 1) {
+            "${name}: expected one call of $($target[$name]), found $(0 + $calls[$name])"
+        }
     }
 }
 
 function Read-Evidence([string] $Path) { if (Test-Path -LiteralPath $Path) { Get-Content -LiteralPath $Path } }
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-$studio = & $vswhere -latest -property installationPath
-$vcvars = Join-Path $studio 'VC\Auxiliary\Build\vcvarsall.bat'
+if (-not $CheckOnly) {
+    $studio = & $vswhere -latest -property installationPath
+    $vcvars = Join-Path $studio 'VC\Auxiliary\Build\vcvarsall.bat'
+}
 $work = if ($CheckOnly) { (Get-Item $WorkDirectory).FullName } else { (New-Item -ItemType Directory $WorkDirectory).FullName }
 $failures = 0
 $skipped = 0
@@ -107,6 +147,7 @@ for %%o in (Od O2) do (
 )
 cl /nologo /W3 /TC /O2 /GS- /c "$PSScriptRoot\abi_calls.c" || exit /b 1
 dumpbin /nologo /disasm abi_calls.obj > calls.txt
+dumpbin /nologo /disasm:nobytes abi_calls.obj > calls.nobytes
 dumpbin /nologo /symbols abi_calls.obj > calls.symbols
 "@ | Set-Content -LiteralPath $script -Encoding Ascii
         $process = Start-Process cmd.exe "/d /c `"$script`"" -PassThru -WindowStyle Hidden `
@@ -156,7 +197,8 @@ foreach ($job in $jobs) {
         }
     }
     $prefix = if ($job.Machine -eq 'x86') { '_' } else { '' }
-    $problems = @(Get-ListingProblem @(Read-Evidence "$directory\calls.symbols") @(Read-Evidence "$directory\calls.txt") $prefix)
+    $evidence = foreach ($type in 'symbols', 'nobytes', 'txt') { , @(Read-Evidence "$directory\calls.$type") }
+    $problems = @(Get-ListingProblem $evidence[0] $evidence[1] $evidence[2] $prefix)
     if ($problems) { $problems; Write-Failure "$($job.Name): incomplete listing" }
     Read-Evidence "$work\$($job.Name).err" | Select-Object -Unique
     if ($failures -eq $before) { "pass $($job.Name): four programs, compiler $version and the complete listing" }

@@ -2,27 +2,25 @@
 
 ## Current state
 
-**Paused before M1 by the owner.** The [third review](reviews/M0-REVIEW-R3.md) verified ABI-01 to ABI-05 and INV-01, and
-recommends accepting M0 and authorizing M1. The owner has not started M1.
+**The owner accepted M0 on 2026-12-29, including the `struct stat` study. M1 is paused until the owner starts it.** The
+[third review](reviews/M0-REVIEW-R3.md) verified ABI-01 to ABI-05 and INV-01.
 
-The owner then asked for one more M0 study: the [x64 `struct stat` of SUA](research/interix/SUA-X64-STAT-LAYOUT.md).
+The owner asked for one more M0 study after that review: the [x64 `struct stat` of SUA](research/interix/SUA-X64-STAT-LAYOUT.md).
 [Codex approved the layout](reviews/M0-STAT-REVIEW.md) as the historical reference, and verified the
 [corrections](reviews/M0-RESPONSE.md#stat-study) to STAT-01 to STAT-03 at `adada8b`. The original SUA x64 behaviour,
 including its date and block-count quirks, is the compatibility baseline. ADR-001 stays Proposed.
 
-The [fourth review](reviews/M0-REVIEW-R4.md) verified STAT-01 to STAT-03 and ABI-07, and again recommends accepting M0.
-[ABI-06](reviews/M0-REVIEW-R4.md#abi-06) stays open at P3: a listing can still pass when bare bytes replace the
-instructions that set up the arguments, or when a second operand is missing. The recorded measurements are not affected.
+The [fifth review](reviews/M0-REVIEW-R5.md) verified ABI-06, the last open ABI issue, and recommended accepting M0. The listing
+checks have one [known limit](../tests/abi/README.md#complete-listings): they can miss an instruction that is absent from both
+listings. The recorded measurements are not affected.
 
 ## Next tasks
 
-1. Finish ABI-06 in both runners, with a regression test for each of the two cases above, on Windows and SUA. Owner:
-   accept M0 and the `struct stat` study.
-2. Owner: say when M1 may start. Nothing in M1 begins before that.
-3. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
-4. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
-5. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
-6. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
+1. Owner: say when M1 may start. Nothing in M1 begins before that.
+2. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
+3. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
+4. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
+5. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
    requires. The data model (Q10) must be settled before M3 fixes any public type. M1 does not depend on it.
 
 ## Blockers
@@ -177,3 +175,25 @@ The checker rejected 20 damaged logs.
 
 **Lesson.** Weaken the checker on purpose to test its self-test. One of four weakened runners passed at first, because
 every case for that rule also broke another rule. The fourth review then found two more damaged listings that pass.
+
+### 2026-12-28, eighth session: rest of ABI-06
+
+**Completed.** Both ABI runners now reject bare bytes in place of instructions and missing operands. They also compare the
+listing with a second one that has no bytes. No measurement, fixture or decision was changed.
+
+**Tests run**
+
+- Windows, PowerShell 7 and 5.1: the runner passes, and its self-test ends with `failures=0` in about a minute.
+- SUA on the VM: the runner passes with `failures=0 changed_observations=0`, and its self-test with `failures=0`. It
+  damaged the two listings in 368 ways, one line at a time.
+- Five rules switched off, one at a time, in copies of both checkers: both self-tests noticed every one.
+
+**Lesson.** Switch off the rules of a checker one at a time. That showed one rule without a test of its own. A damaged
+test case can also fail for the wrong reason: one edit removed the function names along with the instructions.
+
+### 2026-12-29: fifth review and acceptance of M0
+
+**Completed.** Codex verified ABI-06, and the owner accepted M0. The README of the ABI tests now states what
+the listing checks can miss. Only documentation was changed, so no tests were run again.
+
+**Lesson.** Two outputs of the same tool check each other only as long as they are not damaged in the same way.

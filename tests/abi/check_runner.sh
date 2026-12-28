@@ -90,52 +90,102 @@ expect other-error 'amd64 C++: the control'
 expect other-error-behind-control 'amd64 C++: expected only error C2084'
 
 # The listing check alone, on the genuine listings of the first case. They must
-# pass, and fail when they are cut before any line, or when any line that is not
-# blank is missing, from the first function to the last return.
-check_listing() # target, prefix of C names, listing
+# pass. Damaged copies must fail.
+check_listing() # target, prefix of C names, listing, listing without bytes
 {
-    awk -v prefix="$2" -f "$here/check_listing.awk" "extra-record/work/calls-$1.symbols" "$3" > /dev/null
+    awk -v prefix="$2" -f "$here/check_listing.awk" part=symbols "extra-record/work/calls-$1.symbols" \
+        part=text "$4" part=bytes "$3" > /dev/null
 }
-sweep() # target, prefix of C names
+reject() # target, prefix of C names, description, listing, listing without bytes
+{
+    if cmp -s "$4" "$listing" && cmp -s "$5" "$plain"; then
+        echo "FAIL $1: nothing was changed: $3"
+    elif check_listing "$1" "$2" "$4" "$5"; then
+        echo "FAIL $1: accepted: $3"
+    fi
+}
+sweep() # target, prefix of C names, as many spaces as an address and its colon have characters
 {
     listing="extra-record/work/calls-$1.txt"
-    if check_listing "$1" "$2" "$listing"; then
+    plain="extra-record/work/calls-$1.nobytes"
+    new="$1-damaged"
+    # Leaves only the bytes of an instruction, in their column.
+    only_bytes="s/^  [0-9A-F]*:\(\( [0-9A-F][0-9A-F]\)*\)  *[a-z].*/  $3\1/"
+    if check_listing "$1" "$2" "$listing" "$plain"; then
         echo "pass complete listing $1"
     else
         echo "FAIL complete listing $1: was rejected"
-        failures=$((failures + 1))
     fi
-    sed 's/ xor .*/ xor/' "$listing" > cut.txt
-    if check_listing "$1" "$2" cut.txt; then
-        echo "FAIL $1: accepted instructions without operands"
-        failures=$((failures + 1))
-    fi
+    setup="/^$2call_[a-z]*:/,/ call /"
+
+    # The two cases of the fourth review.
+    sed "$setup{/ call /!{$only_bytes;};}" "$listing" > $new
+    reject "$1" "$2" 'argument setup only as bytes' $new "$plain"
+    sed 's/\( xor .*\),.*/\1/' "$listing" > $new
+    reject "$1" "$2" 'second operand of xor missing' $new "$plain"
+    sed 's/\( add .*\)h$/\1/' "$listing" > $new
+    reject "$1" "$2" 'last letter of a number missing' $new "$plain"
+
+    # The same damage in both listings, so that comparing them shows nothing.
+    sed "$setup{/ call /!{$only_bytes;};}" "$listing" > $new
+    sed "$setup{/^ /{/ call /!d;};}" "$plain" > $new.plain
+    reject "$1" "$2" 'argument setup only as bytes in both' $new $new.plain
+    for name in xor mov movsd; do
+        sed "s/\( $name .*\),.*/\1/" "$listing" > $new
+        sed "s/\( $name .*\),.*/\1/" "$plain" > $new.plain
+        reject "$1" "$2" "second operand of $name missing in both" $new $new.plain
+    done
+    sed '/ ret$/d' "$listing" > $new
+    sed '/ ret$/d' "$plain" > $new.plain
+    reject "$1" "$2" 'returns missing in both' $new $new.plain
+    : > $new.plain
+    reject "$1" "$2" 'no listing without bytes' "$listing" $new.plain
+
+    # Every line, from the first function to the last return: the listing ends
+    # before it, it is missing, only its bytes are left, or its last operand is
+    # missing. A kind that does not apply to the line is left out.
     line=$(grep -n "^$2call_fixed:" "$listing" | sed 's/:.*//')
     last=$(grep -n ' ret$' "$listing" | tail -1 | sed 's/:.*//')
     cuts=0
     removed=0
+    bytes=0
+    operands=0
     while [ "$line" -le "$last" ]; do
-        sed "$line,\$d" "$listing" > cut.txt
-        if check_listing "$1" "$2" cut.txt; then
-            echo "FAIL $1: accepted without lines $line to the end"
-            failures=$((failures + 1))
-        fi
+        text=$(sed -n "${line}p" "$listing")
+        sed "$line,\$d" "$listing" > $new
+        reject "$1" "$2" "cut before line $line" $new "$plain"
         cuts=$((cuts + 1))
-        if sed -n "${line}p" "$listing" | grep '[^ ]' > /dev/null; then
-            sed "${line}d" "$listing" > cut.txt
-            if check_listing "$1" "$2" cut.txt; then
-                echo "FAIL $1: accepted without line $line"
-                failures=$((failures + 1))
-            fi
-            removed=$((removed + 1))
-        fi
+        case $text in
+        *[!\ ]*)
+            sed "${line}d" "$listing" > $new
+            reject "$1" "$2" "without line $line" $new "$plain"
+            removed=$((removed + 1)) ;;
+        esac
+        case $text in
+        \ *:*)
+            sed "${line}{$only_bytes;}" "$listing" > $new
+            reject "$1" "$2" "only the bytes of line $line" $new "$plain"
+            bytes=$((bytes + 1)) ;;
+        esac
+        case $text in
+        \ *:*,*)
+            sed "${line}s/,[^,]*\$//" "$listing" > $new
+            reject "$1" "$2" "line $line without its last operand" $new "$plain"
+            operands=$((operands + 1)) ;;
+        esac
         line=$((line + 1))
     done
-    echo "checked $1: $cuts cuts and $removed removed lines"
-    [ $cuts -gt 50 ] && [ $removed -gt 40 ] || { echo "FAIL $1: too few cases"; failures=$((failures + 1)); }
+    echo "checked $1: $cuts cuts, $removed removed lines, $bytes lines with only bytes, $operands missing operands"
+    [ $cuts -gt 50 ] && [ $removed -gt 40 ] && [ $bytes -gt 30 ] && [ $operands -gt 20 ] || echo "FAIL $1: too few cases"
 }
-sweep x86 _
-sweep amd64 ''
+sweep x86 _ '         ' > sweep-x86.txt 2>&1 &
+sweep amd64 '' '                 ' > sweep-amd64.txt 2>&1 &
+wait
+cat sweep-x86.txt sweep-amd64.txt
+failures=$((failures + $(cat sweep-x86.txt sweep-amd64.txt | grep -c '^FAIL')))
+for target in x86 amd64; do
+    grep "^checked $target" sweep-$target.txt > /dev/null || { echo "FAIL sweep $target did not finish"; failures=$((failures + 1)); }
+done
 
 echo "finished failures=$failures"
 [ $failures -eq 0 ]

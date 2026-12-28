@@ -18,7 +18,8 @@ The [verification record](M0-REVIEW-R4.md#stat-corrections) distinguishes the me
 
 Codex verified ABI-01 through ABI-05 against the [third review snapshot](M0-REVIEW-R3.md#2-reviewed-git-revision-and-working-tree-state).
 The [verification table](M0-REVIEW-R3.md#7-implementation-findings) links each correction to its regression test.
-The [fourth review](M0-REVIEW-R4.md#7-implementation-findings) verified ABI-07. ABI-06 remains an M0 follow-up.
+The [fourth review](M0-REVIEW-R4.md#7-implementation-findings) verified ABI-07. The
+[fifth review](M0-REVIEW-R5.md#abi-06) verified ABI-06 and recorded a limit when both listings lose the same instruction.
 
 | ID | Severity | State | Observed impact and evidence | Required correction and regression |
 | --- | --- | --- | --- | --- |
@@ -27,7 +28,7 @@ The [fourth review](M0-REVIEW-R4.md#7-implementation-findings) verified ABI-07. 
 | [ABI-03](../research/codex/ABI-REVIEW.md#abi-03--p2--the-mismatch-experiment-combines-unrelated-failures) | P2 | VERIFIED BY CODEX | The mismatch run feeds eight-byte limit expressions to four-byte variadic reads. | Isolate the library mismatch. Use correctly typed arguments in two translation units. Repeat the width check and positive controls. |
 | [ABI-04](../research/codex/ABI-REVIEW.md#abi-04--p3--the-host-success-count-covers-a-subset-of-the-evidence) | P3 | VERIFIED BY CODEX | Host success can conceal a missing Clang property or empty disassembly. | Check all mandatory properties and file contents. Repeat both negative controls. Report tool availability separately. |
 | [ABI-05](../research/codex/ABI-REVIEW.md#abi-05--p3--some-documentation-generalizes-beyond-the-experiment) | P3 | VERIFIED BY CODEX | The summary extends specific results to all callers. Several aliases lack definition-level evidence. | Publish the effective aliases and limit statements to the flags, structures and call shapes tested. Compare the supported builds with the deliberate mismatch. |
-| [ABI-06](M0-REVIEW-R4.md#abi-06) | P3 | OPEN | The original cuts now fail. A listing can still lose the readable argument setup while retaining the bytes. | Reject orphan byte lines and missing second operands or report the evidence as incomplete. Preserve genuine continuations and the existing controls. |
+| [ABI-06](M0-REVIEW-R5.md#abi-06) | P3 | VERIFIED BY CODEX | Truncation, raw bytes in place of argument setup and incomplete operands used to pass. | Both runners reject the original controls on x86 and x64 and preserve real continuation rows. See the [qualification for matching omissions](M0-REVIEW-R5.md#limit-of-the-comparison). |
 | [ABI-07](M0-REVIEW-R4.md#abi-07) | P3 | VERIFIED BY CODEX | The host used to accept duplicate nonnumeric compiler versions. | All four host probe outputs matched the compiler. Both PowerShell self-tests rejected absent, invalid, duplicate and incorrect versions. |
 
 ## Original M0 findings

@@ -95,8 +95,10 @@ compile_calls() # x86 or amd64, machine, prefix of C names
     [ "$(header_field "calls-$1.o" machine)" = "$2" ] || fail "calls-$1: machine is not $2"
     dumpbin.exe /symbols "calls-$1.o" < /dev/null | tr -d '\r' > "calls-$1.symbols"
     dumpbin.exe /disasm "calls-$1.o" < /dev/null | tr -d '\r' > "calls-$1.txt"
-    if awk -v prefix="$3" -f "$here/check_listing.awk" "calls-$1.symbols" "calls-$1.txt" > "calls-$1.problems"; then
-        echo "pass calls-$1: the listing shows every byte of the five functions"
+    dumpbin.exe /disasm:nobytes "calls-$1.o" < /dev/null | tr -d '\r' > "calls-$1.nobytes"
+    if awk -v prefix="$3" -f "$here/check_listing.awk" part=symbols "calls-$1.symbols" part=text "calls-$1.nobytes" \
+        part=bytes "calls-$1.txt" > "calls-$1.problems"; then
+        echo "pass calls-$1: the listing shows every byte and instruction of the five functions"
     else
         cat "calls-$1.problems"
         fail "calls-$1: incomplete listing"

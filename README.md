@@ -7,7 +7,7 @@ environment subsystem and its successors: OpenNT, Interix and the Subsystem for 
 Applications (SUA). The long-term goal is native POSIX application support on modern
 Windows NT.
 
-**Status:** milestone M0, the research baseline, has been corrected after its first review and awaits re-review. There is no runtime to use yet.
+**Status:** milestone M0, the research baseline, is complete and accepted. M1 has not started. There is no runtime to use yet.
 See [progress](docs/PROGRESS.md) and the [M0 report](docs/milestones/M0-REPORT.md).
 
 | Document | Contents |

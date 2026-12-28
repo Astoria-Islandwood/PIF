@@ -8,8 +8,12 @@
 | [M0 and ABI corrections](M0-REVIEW-R3.md) | [Working tree over `7befedc`](../research/codex/M0-R3-LOG.md#r3-1-snapshot) | APPROVE | [Two P3 follow-ups](OPEN-ISSUES.md#abi-addendum) |
 | [M0 SUA x64 stat study](M0-STAT-REVIEW.md) | [Working tree over `ec1fba8`](M0-STAT-REVIEW.md#2-reviewed-git-revision-and-working-tree-state) | APPROVE | [Evidence qualifications](OPEN-ISSUES.md#sua-x64-stat-study) |
 | [M0 stat and ABI verification](M0-REVIEW-R4.md) | [Working tree over `adada8b`](M0-REVIEW-R4.md#2-reviewed-git-revision-and-working-tree-state) | APPROVE | [ABI-06 remains open at P3](M0-REVIEW-R4.md#abi-06) |
+| [M0 ABI-06 verification](M0-REVIEW-R5.md) | Working tree over `a468990` | APPROVE | [All seven ABI corrections verified](OPEN-ISSUES.md#abi-addendum) |
 
 ## Review session log
+
+2026-12-29 · M0 follow-up. Codex verified the remaining ABI-06 cases on Windows 11 and Windows 8 SUA.
+The fresh guest log reproduced the saved results. A paired edit exposed a [limit of comparing the two listings](M0-REVIEW-R5.md#limit-of-the-comparison).
 
 2026-12-28 · M0 follow-up. Codex verified STAT-01 through STAT-03 at `adada8b` and ABI-07 in the
 working tree. Both Windows shells passed the supplied tests. Additional controls showed that raw

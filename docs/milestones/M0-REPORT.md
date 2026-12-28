@@ -1,11 +1,11 @@
 # M0 report: research baseline
 
-**Status: awaiting the owner's acceptance.** Date: 2026-12-28. The two parts have separate results:
+**Status: accepted by the owner on 2026-12-29.** Date: 2026-12-28. The two parts have separate results:
 
 | Part | Review result | State |
 | --- | --- | --- |
-| Historical baseline | [Approved with conditions](../reviews/M0-REVIEW-R2.md) at `7befedc`; all six corrections verified | Ready for the owner's decision. The reviewer supports starting M1 |
-| Added ABI study | [Changes requested](../research/codex/ABI-REVIEW.md) at `7befedc` | [Corrected](../reviews/M0-RESPONSE.md#second-review), awaiting re-review. ADR-001 stays Proposed |
+| Historical baseline | [Approved with conditions](../reviews/M0-REVIEW-R2.md) at `7befedc`; all six corrections verified | Accepted. M1 starts when the owner says so |
+| Added ABI study | [Approved](../reviews/M0-REVIEW-R5.md) over `a468990`; all seven [corrections](../reviews/OPEN-ISSUES.md#abi-addendum) verified | Accepted. ADR-001 stays Proposed |
 
 The Windows 8 reference VM runs a working, genuine NT environment subsystem: Windows' own Session Manager
 starts the POSIX server. SUA programs were built for x86 and x64, and their behaviour was recorded. No

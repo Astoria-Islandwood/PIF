@@ -69,27 +69,74 @@ Test-Listing 'one function twice' { $args[0]; $args[0] | Select-Object -Skip 5 |
 Test-Listing 'empty symbol table' { } 'calls.symbols'
 Test-Listing 'symbol table without lengths' { $args[0] -notmatch 'Section length' } 'calls.symbols'
 
-# Cutting the listing after, or removing, any line between the first function and the last return. A blank
-# line carries no evidence, so removing one is left out.
-$last = 0
-foreach ($machine in $machines) {
-    $lines = @(Get-Content "$genuine\msvc-$toolset-$machine\calls.txt")
-    $ends = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match ' ret$' })
-    $last = [Math]::Max($last, $ends[-1])
-}
-$cuts = 0; $removals = 0
-foreach ($index in 5..$last) {
-    # The listings differ in length, so each has its own line number at the same distance from the end.
-    $line = { param($all) [Math]::Max(5, @(0..($all.Count - 1) | Where-Object { $all[$_] -match ' ret$' })[-1] - $last + $index) }
-    if (Test-Damage "cut before line $index" 'calls.txt' { $args[0][0..((& $line $args[0]) - 1)] } 'incomplete listing') { $cuts++ }
-    $blank = foreach ($machine in $machines) {
-        $all = @(Get-Content "$genuine\msvc-$toolset-$machine\calls.txt"); $all[(& $line $all)] -notmatch '\S'
+Test-Listing 'empty listing without bytes' { } 'calls.nobytes'
+Test-Listing 'one instruction missing in the listing without bytes' { $args[0] -notmatch ' xor ' } 'calls.nobytes'
+
+# The two cases of the fourth review: only the bytes are left before the calls, or xor has lost its second operand.
+$bytesOnly = '^  ([0-9A-F]+:)((?: [0-9A-F]{2})+) .*'
+function Remove-Setup([string[]] $Lines) {
+    $inside = $false
+    foreach ($line in $Lines) {
+        if ($line -match '^_?call_\w+:$') { $inside = $true } elseif ($line -match ' call ') { $inside = $false }
+        if ($inside -and $line -cmatch $bytesOnly) { ' ' * (2 + $Matches[1].Length) + $Matches[2] } else { $line }
     }
-    if ($blank -contains $true) { continue }
-    if (Test-Damage "line $index removed" 'calls.txt' {
-            $all = $args[0]; $gone = & $line $all; $all[0..($gone - 1)]; $all[($gone + 1)..($all.Count - 1)] } 'incomplete listing') { $removals++ }
 }
-"pass listing: $cuts cuts and $removals removed lines"
+Test-Listing 'argument setup only as bytes' { Remove-Setup $args[0] }
+Test-Listing 'last letter of a number missing' { $args[0] -replace '( add .*)h$', '$1' }
+Test-Listing 'second operand of xor missing' { $args[0] -replace '( xor .*),.*', '$1' }
+
+# The row rules alone, with the same damage in both listings, so that comparing them shows nothing.
+function Test-Both([string] $Case, [scriptblock] $Bytes, [scriptblock] $Text) {
+    foreach ($machine in $machines) {
+        $folder = "msvc-$toolset-$machine"
+        Set-Content "$copy\$folder\calls.nobytes" @(& $Text @(Get-Content "$genuine\$folder\calls.nobytes")) -Encoding Ascii
+    }
+    Test-Listing "$Case, in both listings" $Bytes
+    foreach ($machine in $machines) {
+        Copy-Item "$genuine\msvc-$toolset-$machine\calls.nobytes" "$copy\msvc-$toolset-$machine\calls.nobytes" -Force
+    }
+}
+$noSecond = { $args[0] -replace '( (xor|movsd|mov) .*),.*', '$1' }
+Test-Both 'second operands missing' $noSecond $noSecond
+$noReturn = { $args[0] -notmatch ' ret$' }
+Test-Both 'returns missing' $noReturn $noReturn
+Test-Both 'argument setup only as bytes' { Remove-Setup $args[0] } {
+    $inside = $false
+    foreach ($line in $args[0]) {
+        if ($line -match '^_?call_\w+:$') { $inside = $true; $line; continue }
+        if ($line -match ' call ') { $inside = $false }
+        if (-not $inside) { $line }
+    } }
+
+# Four kinds of damage at every line to which they apply, from the first function to the last return: the listing
+# ends before the line, the line is missing, only its bytes are left, or its last operand is missing.
+$listing = @{}
+foreach ($machine in $machines) { $listing[$machine] = @(Get-Content "$genuine\msvc-$toolset-$machine\calls.txt") }
+$kinds = [ordered] @{
+    'cut'             = '', { param($all, $at) $all[0..($at - 1)] }
+    'line removed'    = '\S', { param($all, $at) $all[0..($at - 1)]; $all[($at + 1)..($all.Count - 1)] }
+    'only bytes left' = $bytesOnly, { param($all, $at)
+        $null = $all[$at] -cmatch $bytesOnly; $all[$at] = ' ' * (2 + $Matches[1].Length) + $Matches[2]; $all }
+    'operand missing' = '^ +[0-9A-F]+:.* [a-z]\w* +\S', { param($all, $at)
+        $all[$at] = if ($all[$at] -match ',') { $all[$at] -replace ',[^,]*$' } else { $all[$at] -creplace '^(.*? [a-z]\w*) .*', '$1' }; $all }
+}
+foreach ($kind in $kinds.Keys) {
+    $pattern, $edit = $kinds[$kind]
+    $places = @{}
+    foreach ($machine in $machines) {
+        $all = $listing[$machine]
+        $last = @(0..($all.Count - 1) | Where-Object { $all[$_] -match ' ret$' })[-1]
+        $places[$machine] = @(5..$last | Where-Object { $all[$_] -cmatch $pattern })
+    }
+    $rejected = 0
+    $count = [Math]::Max($places['x64'].Count, $places['x86'].Count)
+    foreach ($index in 0..($count - 1)) {
+        # $machine is the one that Test-Damage is working on. The shorter list repeats its last line.
+        $change = { & $edit @($args[0]) $places[$machine][[Math]::Min($index, $places[$machine].Count - 1)] }
+        if (Test-Damage "$kind, case $index" 'calls.txt' $change 'incomplete listing') { $rejected++ }
+    }
+    "pass listing: $kind, $rejected of $count cases for $($places['x64'].Count) lines on x64 and $($places['x86'].Count) on x86"
+}
 
 # --- damaged compiler versions
 Test-Version 'missing' { $args[0] -notlike "$record*" }

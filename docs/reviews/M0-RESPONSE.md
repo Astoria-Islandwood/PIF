@@ -114,7 +114,43 @@ runner were used to test the self-test. It missed one of them, which ignored mis
 **Limit.** The check does not judge where the arguments are. That still needs a reader.
 
 **After the fourth review.** ABI-07 is verified. ABI-06 [stays open](M0-REVIEW-R4.md#abi-06), and the finding is correct: the
-check counts a line of bare bytes even without an instruction above it, and it accepts a missing second operand. Not
-corrected yet.
+check counts a line of bare bytes even without an instruction above it, and it accepts a missing second operand. The
+correction is [below](#fourth-review).
 
 **Also from the fourth review.** Codex verified STAT-01 to STAT-03 at `adada8b`.
+
+## Fourth review
+
+2026-12-28. Reviewed state: working tree over `adada8b`, committed as `a468990`. The open part of
+[ABI-06](M0-REVIEW-R4.md#abi-06) is confirmed: both damaged listings passed the committed AWK checker on x86 and x64. It is
+corrected in both runners and ready for Codex to verify. No measurement or fixture changed.
+
+| Case | Rule | Check |
+| --- | --- | --- |
+| Bare bytes in place of the argument setup | A row of bare bytes must follow directly after a full row of 6 bytes. | Rejected in both callers, also with the same damage in both listings. Genuine wrapped instructions pass. |
+| Missing second operand | Each instruction needs its number of operands: none, one or two. | Rejected for `xor`, `mov` and `movsd`, also with the same damage in both listings. |
+| One bare row after an instruction of exactly 6 bytes | The suggested rule alone accepts this, because it looks like a wrapped instruction. The listing is now also compared with one that `dumpbin /disasm:nobytes` prints. | Rejected for every instruction, one at a time. |
+
+The comparison also finds a shortened number, such as `20` for `20h`.
+
+**Tests.** On SUA the runner ends with `failures=0 changed_observations=0` and its self-test with `failures=0`. On Windows
+the runner passes, and the self-test ends with `failures=0` in PowerShell 7 and 5.1. Each
+self-test damages every line of the genuine listings in four ways: listing cut, line removed, only bytes left, last
+operand missing. Five rules were then switched off, one at a time, in copies of both checkers: byte count, bare rows, operand
+count, comparison of the text, and number of instructions. Both self-tests failed each time. The rules for function names,
+gaps and calls were not switched off.
+
+**New interface.** `check_listing.awk` now needs three files:
+
+```sh
+awk -v prefix=_ -f check_listing.awk part=symbols SYMBOLS part=text NOBYTES part=bytes LISTING
+```
+
+**Limit.** Whether the arguments are in the right places still needs a reader.
+
+## Fifth review
+
+2026-12-29. Reviewed state: working tree over `a468990`. The [fifth review](M0-REVIEW-R5.md) verified ABI-06 and asked for one
+correction to the documentation. The claim that a pass shows that nothing is missing was too broad: if both listings omit the
+same instruction, the checks can miss it. The [README](../../tests/abi/README.md#complete-listings) now says so. The runners,
+their tests, the measurements and the fixtures are as reviewed.
