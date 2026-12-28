@@ -7,7 +7,7 @@ environment subsystem and its successors: OpenNT, Interix and the Subsystem for 
 Applications (SUA). The long-term goal is native POSIX application support on modern
 Windows NT.
 
-**Status:** milestone M0, the research baseline, is complete and awaiting review. There is no runtime to use yet.
+**Status:** milestone M0, the research baseline, has been corrected after its first review and awaits re-review. There is no runtime to use yet.
 See [progress](docs/PROGRESS.md) and the [M0 report](docs/milestones/M0-REPORT.md).
 
 | Document | Contents |
@@ -17,6 +17,7 @@ See [progress](docs/PROGRESS.md) and the [M0 report](docs/milestones/M0-REPORT.m
 | [Architecture](docs/ARCHITECTURE.md) | What is known about the original, and the candidates for PIF |
 | [Environment](docs/ENVIRONMENT.md) | Verified host and reference environment |
 | [Decisions](docs/DECISIONS.md) | Decision log |
+| [Data model proposal](docs/decisions/ADR-001-DATA-MODEL.md) | ADR-001, not yet accepted |
 | [References](docs/REFERENCES.md) | Sources and how far each has been read |
 | [Research questions](docs/research/QUESTIONS.md) | Open question register |
 

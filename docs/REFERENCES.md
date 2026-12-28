@@ -13,9 +13,13 @@
 | R7 | ret2, [Subsystem POSIX experiment, 2017](https://blog.ret2.io/2017/09/20/subsystem-posix/) | Via a summary |
 | R8 | Wikipedia, [Interix](https://en.wikipedia.org/wiki/Interix) | Via a summary |
 | R9 | Wikipedia, [Windows Services for UNIX](https://en.wikipedia.org/wiki/Windows_Services_for_UNIX) | Via a summary |
-| R10 | [POSIX.1-2024](https://pubs.opengroup.org/onlinepubs/9799919799/) | Not yet |
+| R10 | [POSIX.1-2024](https://pubs.opengroup.org/onlinepubs/9799919799/) | M0.4 calls: by the M0 reviewer. Type widths and programming environments: read directly |
 | R11 | [ReactOS](https://github.com/reactos/reactos), as an architectural reference only | Not yet |
 | R12 | [REA](https://github.com/morluto/rea) | Installed tool used; repository not read |
+| R13 | Microsoft, [SFU 3.0 released to manufacturing](https://news.microsoft.com/source/2002/05/08/microsoft-services-for-unix-3-0-microsofts-comprehensive-unix-integration-solution-released-to-manufacturing/), 8 May 2002 | Via a summary |
+| R14 | Microsoft, [Features removed or deprecated in Windows Server 2012 R2](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/dn303411(v=ws.11)) | Via a summary |
+| R15 | Microsoft, [x64 calling convention](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention) | Via a summary |
+| R16 | Microsoft, [Abstract data models](https://learn.microsoft.com/en-us/windows/win32/winprog64/abstract-data-models) | Via a summary |
 
 R3 is a community-edited wiki hosted by Microsoft, so it carries less weight than R1 or R4.
 
@@ -23,8 +27,9 @@ R3 is a community-edited wiki hosted by Microsoft, so it carries less weight tha
 
 | Topic | Conflict | Status |
 | --- | --- | --- |
-| SFU 3.0 release | R3 says 1999; R8 says May 2002 | Unresolved. 1999 is also the year R3 and R8 give for the Softway acquisition, so R3 may have merged the two |
+| SFU 3.0 release | R3 says 1999; R8 says May 2002 | Resolved: May 2002. R13 is the primary source. 1999 is the year of the Softway acquisition |
 | First NT release with POSIX support | R3 says "since Windows NT 4.0", but also that NT 3.5 was certified under FIPS 151-2 | R3 contradicts itself; the certification implies support before 4.0 |
 
-R3, R7 and R9 agree that SUA was removed in Windows 8.1. R3 cites a Microsoft page for this
-that has not been read.
+R14 states that SUA was deprecated in Windows Server 2012 and removed in Windows Server 2012 R2. It does not
+mention client editions. For the removal in Windows 8.1 there are only R3, R7 and R9, which are not primary
+sources.

@@ -12,23 +12,35 @@ reference VM, not on the host.
 
 `uname.machine` and `uname.nodename.length` depend on the machine, so they can differ elsewhere.
 
-## Build with the SUA `cc` wrapper
+## Build, run and check
 
-`cc` needs the Microsoft compiler. In a Korn shell on the VM:
+[`run_probe.sh`](run_probe.sh) builds the probe for x86 and x64, compares each run with `expected/`, and
+tests the probe's own safety. It needs the SUA SDK and Visual Studio 2012. It sets its own `PATH`, because a
+shell started from Windows does not have the SUA utilities on its path.
 
-```sh
-VC="/dev/fs/C/Program Files (x86)/Microsoft Visual Studio 11.0"
-export PATH="$VC/VC/bin:$VC/Common7/IDE:$PATH"
-export C89_COMPILER="$VC/VC/bin/cl.exe"
-cc -m x86 -o posix_probe posix_probe.c
-PIF_PROBE=expected ./posix_probe
-```
+1. Copy this directory to an NTFS volume on the reference system, with LF line endings.
+2. In a Windows command prompt, start the script. The last argument is a new directory for all output:
 
-For x64, put `$VC/VC/bin/x86_amd64` first in `PATH`, set `C89_COMPILER` to the `cl.exe` in that
-directory, and use `cc -m amd64`.
+   ```bat
+   %SystemRoot%\psxrun.exe -u /bin/ksh /dev/fs/C/pif/reference/run_probe.sh /dev/fs/C/pif/work
+   ```
 
-Run in a writable directory on NTFS. From Windows, `psxrun.exe -u /bin/ksh script.sh` starts a script
-without a console. It returns immediately, so have the script write a completion file.
+3. `psxrun.exe` returns at once. Wait until the last line of `C:\pif\work\result.txt` starts with
+   `finished`. Only `finished failures=0` is a pass.
+
+If `result.txt` does not appear, the script could not start or the work directory already existed. A failed
+build is reported and nothing is run for that machine type. Delete the work directory afterwards.
+
+## What the probe does to the system
+
+The probe creates a directory named `pif_probe.<pid>.<n>` below the current one, works inside it, and removes
+only that directory and the file it made there. A watchdog ends the probe after 20 seconds if a call blocks.
+
+Exit status 0 means that every observation was made. It does not mean that the results are right: compare
+them with `expected/`. Status 1 means that an experiment could not be set up, and 2 that the watchdog ended
+the run.
+
+`PIF_PROBE_FAULT` injects one fault, for testing the probe itself. `run_probe.sh` uses it.
 
 ## Writing probes
 

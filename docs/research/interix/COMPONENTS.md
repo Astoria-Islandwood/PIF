@@ -31,21 +31,25 @@ value 7. Three files could not be read and were not classified.
 
 ## What the imports show
 
-An import shows that a component can call a function. It does not show when or why.
+An import shows that a component can call a function. It does not show when or why. The table lists direct
+imports only. The client DLLs import `LdrLoadDll`, and the server and session managers import
+`LoadLibraryExW`, so they can load further DLLs at run time. Which ones is UNKNOWN.
 
 | Component | Imports | Reading |
 | --- | --- | --- |
-| `psxdll.dll`, `psxdllsvr.dll` | `ntdll.dll` only | The client side does not depend on Win32 DLLs |
-| `PSXLIBC.DLL` | `psxdll.dll` only | The C library is layered on the client DLL |
+| `psxdll.dll`, `psxdllsvr.dll` | `ntdll.dll` only | The client side has no direct dependency on Win32 DLLs |
+| `PSXLIBC.DLL` | `psxdll.dll` only | The dynamic C library is layered on the client DLL. Programs can also import `psxdll.dll` directly |
 | `psxss.exe` | 15 DLLs, including `ntdll`, `kernel32`, `advapi32`, `samlib` and `ws2_32` | The server uses Win32 services as well as native ones |
 | `posix.exe`, `psxrun.exe` | `kernel32`, `user32`, `ntdll` and others | Win32 programs that bridge to the subsystem |
 | `posixsscom.dll` | `kernel32`, `msvcrt`, `ntdll` | Win32 code that talks to the server |
-| `psxdrv.sys` | `ntoskrnl.exe` only, 32 functions | Creates a device, manages pools and lookaside lists, sets security |
+| `psxdrv.sys` | `ntoskrnl.exe` only, 31 functions | Creates a device, manages pools and lookaside lists, sets security |
 
-- **Transport.** `psxdll.dll` imports the classic port calls `NtConnectPort` and
-  `NtRequestWaitReplyPort`. `psxss.exe` imports both the classic and the ALPC server calls. Both sides
-  import section-mapping calls. INFERRED: ports and shared memory are still the transport, as in 1997.
-- **Process creation.** `psxdll.dll` imports `RtlCloneUserProcess` and `RtlCreateUserProcess`. INFERRED:
+- **Transport.** All four client DLLs import only the classic port calls `NtConnectPort` and
+  `NtRequestWaitReplyPort`. `psxss.exe` imports both classic and ALPC server calls. `posix.exe` and
+  `psxrun.exe` import both kinds of client call. All of them import section-mapping calls. HYPOTHESIS:
+  programs use classic ports and shared memory, as in 1997, and ALPC serves the session managers. No
+  endpoint pair has been observed.
+- **Process creation.** `psxdll.dll` imports `RtlCloneUserProcess` and `RtlCreateUserProcess`. HYPOTHESIS:
   the first implements `fork()`.
 - **Signals.** `psxss.exe` imports `NtQueueApcThread` and the thread-context calls. HYPOTHESIS: these
   deliver signals.
@@ -67,7 +71,9 @@ CONFIRMED on this VM:
 - `init`, `inetd` and `cron` were running in session 0.
 
 OpenNT in 1997 started the server on first use by default. Here it starts at boot, which fits the
-`Required` entry. Whether that entry is the installer's default or a later change is UNKNOWN.
+`Required` entry. The entry comes from the installation: the SUA component manifest (`amd64_subsystem-for-unix-based-applications`,
+version 6.2.9200.16384) tells Windows to append `Posix` to `Required` (OBSERVED in the
+[M0 review](../codex/RESEARCH-LOG.md#t1-inventory-and-startup)). Other releases are UNKNOWN.
 
 ## SHA-256
 

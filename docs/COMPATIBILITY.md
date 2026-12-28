@@ -16,9 +16,9 @@ Measured with `tests/reference/posix_probe.c` version 2 on 2026-12-28. The full 
 | `stat` on a missing file | -1, `ENOENT` (2) |
 | `write` to a pipe with no readers, `SIGPIPE` ignored | -1, `EPIPE` (32) |
 
-These are the errors POSIX specifies for these cases. That judgement comes from general knowledge of the
-standard; it has not yet been checked against the POSIX.1-2024 text. No discrepancy was found, but the
-probe covers only basic cases. It is not evidence of POSIX conformance.
+These are the errors POSIX.1-2024 specifies for these cases, according to the
+[M0 review](research/codex/EVIDENCE-MATRIX.md#posix-comparison-for-q7). The probe covers only basic cases. It is
+not evidence of POSIX conformance.
 
 ## Data models
 
@@ -39,7 +39,9 @@ separate tool `/bin/l2ll` to rewrite `long` as `long long`, and compiles the res
 the wrapper's comments, by measuring `sizeof(long)` in a program built with `cc`, and by testing the
 compilers directly.
 
-PIF must therefore decide on a data model for its SDK. See question Q10.
+The full measurements are in [HISTORICAL-ABI.md](research/interix/HISTORICAL-ABI.md), and the comparison with POSIX,
+Windows and UNIX is in [DATA-MODEL.md](research/posix/DATA-MODEL.md). The proposal for PIF is
+[ADR-001](decisions/ADR-001-DATA-MODEL.md), which is not yet accepted.
 
 ## PE subsystem value
 

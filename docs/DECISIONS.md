@@ -1,5 +1,11 @@
 # Decision log
 
+Larger decisions have their own file in `decisions/`:
+
+| Record | Status |
+| --- | --- |
+| [ADR-001: Data model](decisions/ADR-001-DATA-MODEL.md) | Proposed |
+
 "Provisional" means Claude Code made the choice and the project owner has not reviewed it.
 
 ## 0001: Keep private research material outside the repository

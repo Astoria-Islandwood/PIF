@@ -1,6 +1,9 @@
 # M0 report: research baseline
 
-**Status: complete, awaiting review.** Date: 2026-12-28.
+**Status: reviewed once, corrected, awaiting re-review.** Date: 2026-12-28.
+
+Codex reviewed revision `400ad16` and [requested changes](../reviews/M0-REVIEW.md). This version includes the
+corrections. The [response](../reviews/M0-RESPONSE.md) lists each one with its test result.
 
 The Windows 8 reference VM runs a working, genuine NT environment subsystem: Windows' own Session Manager
 starts the POSIX server. SUA programs were built for x86 and x64, and their behaviour was recorded. No
@@ -13,6 +16,7 @@ component has been disassembled yet, so its internals remain open.
 | M0.3 Reference inventory | Done |
 | M0.4 POSIX experiments | Done |
 | M0.5 Architecture report | This document |
+| Added: data model and ABI investigation | Done; [ADR-001](../decisions/ADR-001-DATA-MODEL.md) is Proposed |
 
 Evidence classes are CONFIRMED, OBSERVED (seen on this VM only), INFERRED, HYPOTHESIS and UNKNOWN. Source
 identifiers such as R1 refer to [REFERENCES.md](../REFERENCES.md).
@@ -29,7 +33,7 @@ Details are in [ENVIRONMENT.md](../ENVIRONMENT.md).
 
 ## Repository status
 
-Branch `main` with no commits yet. Nothing has been pushed. The GitHub repository is public, so machine
+The first version of this baseline is commit `400ad16` on `main`. Nothing has been pushed. The GitHub repository is public, so machine
 details, reference binaries and raw logs are kept outside it.
 
 ## Architecture overview
@@ -39,9 +43,10 @@ details, reference binaries and raw logs are kept outside it.
 | `smss.exe` starts `psxss.exe` at boot, from a `Posix` value under `Session Manager\SubSystems` | CONFIRMED on this VM |
 | The 1997 design of server, client DLL and console manager is still present (R1) | CONFIRMED on this VM |
 | POSIX programs are PE images with subsystem value 7, for x86 and x64 | CONFIRMED |
-| The client DLL imports only `ntdll.dll`, while the server also uses Win32 services | OBSERVED |
-| Client and server communicate through ports and shared memory | INFERRED from imports; documented for 1997 (R1) |
-| `fork()` uses `RtlCloneUserProcess` | INFERRED from imports |
+| The client DLL directly imports only `ntdll.dll`, while the server also uses Win32 services | OBSERVED |
+| Programs reach the server through classic ports and shared memory | HYPOTHESIS from imports; documented for 1997 (R1) |
+| `fork()` uses `RtlCloneUserProcess` | HYPOTHESIS from imports |
+| The SUA package itself adds `Posix` to the `Required` list | OBSERVED in the component manifest |
 | A small kernel driver, `psxdrv.sys`, is loaded; its purpose | OBSERVED; UNKNOWN |
 
 The diagram is in [ARCHITECTURE.md](../ARCHITECTURE.md).
@@ -56,6 +61,7 @@ their hashes. The SUA tree holds a further 124 x64 and 223 x86 POSIX images. See
 
 - The owner's sample passes: `uname`, `getpid`, `pipe`, `fork`, `write`, `read`, `close`, `waitpid`.
 - The probe covers all 11 requested calls. Seven deliberate error cases returned the expected `errno`.
+- The probe cannot damage existing files and cannot hang. Both are tested on x86 and x64.
 - The VS 2012 and `cc` builds for x86 gave identical output. x86 and x64 differ only in type sizes and
   machine name.
 
@@ -71,6 +77,16 @@ preprocessed source before compiling it.
 This affects PIF directly. Much UNIX source assumes that `long` can hold a pointer. If PIF uses plain MSVC
 types, such code can break. If PIF adopts LP64, it needs its own compiler step, and its types will differ
 from those of the Windows headers.
+
+The added investigation measured this in detail:
+
+- POSIX.1-2024 does not require LP64, but Windows' LLP64 model matches none of its named environments.
+- SUA's x64 ABI has a 32-bit `time_t`, which POSIX.1-2024 no longer allows. One ABI cannot serve old SUA
+  binaries and modern POSIX source.
+- SUA and MSVC pass arguments in the same way on x64.
+- Without its source rewriting, the SUA SDK builds programs that silently read wrong file sizes.
+
+See [HISTORICAL-ABI.md](../research/interix/HISTORICAL-ABI.md) and [DATA-MODEL.md](../research/posix/DATA-MODEL.md).
 
 ## Assumptions checked
 
@@ -89,7 +105,7 @@ from those of the Windows headers.
 
 - What `psxdrv.sys` does, and which operations need it.
 - What separates `psxdllsvr.dll` from `psxdll.dll`.
-- Whether `Posix` in the `Required` list is the installer's default.
+- Which ports and sections programs, session managers and the server actually use.
 - Whether Windows 11 can still start a third environment subsystem.
 
 The full list is in the [question register](../research/QUESTIONS.md).
@@ -111,12 +127,7 @@ confirm the transport and the `fork()` mechanism. No architecture should be sele
 
 ## Questions for independent ChatGPT review
 
-1. Is there any primary documentation for `psxdrv.sys`, `psxdllsvr.dll`, `psxrun.exe` or `posixsscom.dll`?
-2. Did the standard SUA installation on Windows 8 put `Posix` in the `Required` list?
-3. Should PIF adopt LP64 on x64 for source compatibility, or stay with the native LLP64 model? What evidence
-   from real UNIX software would settle this?
-4. If LP64 is chosen, is source rewriting like SUA's sound, or would a Clang-based front end be better?
-5. Beyond the calls tested here, which behaviours best separate a true subsystem from a user-mode runtime?
-   Candidates are signal delivery during blocking calls, process groups and job control, `fork()` with
-   shared mappings, and unlinking open files.
-6. When was SFU 3.0 released? R3 says 1999 and R8 says May 2002.
+The review [answered or advised on](../research/codex/OPEN-QUESTIONS.md#answers-to-the-six-m0-questions) all six
+questions. Two are settled: the SUA package itself adds `Posix` to `Required`, and SFU 3.0 was released to
+manufacturing in May 2002. The others continue in the question register: component roles (Q2, Q3), the x64 data
+model and its compiler (Q10), and the behaviours that separate a subsystem from a runtime (M2).

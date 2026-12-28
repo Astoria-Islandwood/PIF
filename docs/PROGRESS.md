@@ -2,16 +2,19 @@
 
 ## Current state
 
-**Milestone M0 is complete and awaiting review.** The owner decides whether M1 starts. See the
-[M0 report](milestones/M0-REPORT.md).
+**Milestone M0 was reviewed, and the requested changes are done. It awaits re-review.** The owner decides on
+acceptance and on the start of M1. See the [M0 report](milestones/M0-REPORT.md), the
+[review](reviews/M0-REVIEW.md) and the [response](reviews/M0-RESPONSE.md).
 
 ## Next tasks
 
-1. Owner: review the M0 report, pass it to ChatGPT, and approve the start of M1.
+1. Codex: verify the corrections for M0-01 to M0-06. Owner: accept M0 and approve the start of M1.
 2. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
 3. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
 4. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
-5. Owner decision needed before M3 fixes any public type: the x64 data model (Q10).
+5. Codex: review [ADR-001](decisions/ADR-001-DATA-MODEL.md) and its two studies. Owner: decide on the data model
+   (Q10) before M3 fixes any public type. The tests that ADR-001 requires need a Clang compiler, which is not
+   installed.
 
 ## Blockers
 
@@ -50,3 +53,39 @@ None. Each new VM session needs the owner to type the password.
 
 - The C shell was not run. The owner's `SuaProbe` project, whose logged build failed, was not investigated.
 - The component binaries have not been opened in IDA. That is M1 work.
+
+### 2026-12-28, second session: M0 review corrections
+
+**Completed.** All six findings confirmed and corrected. Files changed: the probe, its README, the inventory
+script, and the architecture, component, question, reference and report documents. New: `run_probe.sh` and
+`M0-RESPONSE.md`.
+
+**Tests run**
+
+- `run_probe.sh` on the VM: 30 checks pass. With an invalid compiler path it reports two failed builds and
+  runs nothing. With the old probe it reports 18 failures, as it should.
+- Inventory script: malformed and genuine images on the host in 64-bit and 32-bit PowerShell 5.1; full run on
+  the VM with the default pattern, 12 components and unchanged totals.
+
+**What went wrong**
+
+- The first collision check passed with the old, defective probe. It had created only the new file names. Run
+  a new regression test against the defect it is meant to catch.
+- `diff` does not exist in this SUA installation. The script uses `cmp`.
+
+### 2026-12-28, third session: data model and ABI
+
+**Completed.** The ABI investigation requested by the owner. New: `tests/abi/`, `HISTORICAL-ABI.md`,
+`DATA-MODEL.md` and `ADR-001-DATA-MODEL.md` (Proposed).
+
+**Tests run**
+
+- `run_abi_probe.sh` on the VM: five builds of the probe match their records, on x86 and x64.
+- `Invoke-HostAbiProbe.ps1` on Windows 11: MSVC 14.51 for x64 and x86 match their records.
+- Clang 20.1.8 front end: data model of four targets. No code was generated.
+
+**What went wrong**
+
+- The first library check expected SUA to write past a structure that is too small. It does not. The fields are
+  misread instead, which the check with a file of known size shows.
+- Toolset 14.44 has no x64 or x86 run-time libraries on the host, so the probe cannot be linked with it.

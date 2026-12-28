@@ -44,16 +44,18 @@ Details and evidence are in [COMPONENTS.md](research/interix/COMPONENTS.md).
 ```mermaid
 flowchart LR
     smss[smss.exe] -->|starts at boot| ss[psxss.exe]
-    app[POSIX process] --> libc[libc or PSXLIBC.DLL]
-    libc --> dll[psxdll.dll]
-    dll -.->|ports and sections, inferred| ss
+    app[POSIX program] --> dll[psxdll.dll]
+    app -.->|only if linked to the dynamic libc| libc[PSXLIBC.DLL]
+    libc --> dll
+    dll -.->|classic ports and sections| ss
     dll --> nt[ntdll.dll]
     ss --> nt
-    con[posix.exe: console<br/>psxrun.exe: no console] -.->|inferred| ss
+    con[posix.exe: console<br/>psxrun.exe: no controlling terminal] -.->|classic ports and ALPC| ss
     drv[psxdrv.sys<br/>role unknown]
 ```
 
-Solid lines are confirmed by process parentage or import tables. Dotted lines are inferred.
+Solid lines show process parentage or direct imports. Dotted lines are optional links or hypotheses. Direct
+imports are not a complete list of dependencies, because most components can also load DLLs at run time.
 
 | Aspect | OpenNT 1997 | Windows 8 SUA |
 | --- | --- | --- |
@@ -61,7 +63,7 @@ Solid lines are confirmed by process parentage or import tables. Dotted lines ar
 | Server start | First use by default | At boot, by `smss.exe`, on this VM |
 | Session managers | `POSIX.EXE` | `posix.exe`, plus `psxrun.exe` without a console |
 | Kernel driver | Not mentioned | `psxdrv.sys`, running |
-| Transport | LPC and shared memory | INFERRED to be the same, with ALPC added |
+| Transport | LPC and shared memory | HYPOTHESIS: the same for programs. Only the server and the session managers import ALPC calls |
 | x64 data model | Not applicable | LP64, by source rewriting |
 
 ## Candidates for PIF

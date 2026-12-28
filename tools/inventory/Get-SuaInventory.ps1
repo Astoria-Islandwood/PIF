@@ -21,7 +21,8 @@ $redirected = [Environment]::Is64BitOperatingSystem -and -not [Environment]::Is6
 $system32 = Join-Path $env:SystemRoot $(if ($redirected) { 'Sysnative' } else { 'System32' })
 
 function Get-PeHeader([string] $Path) {
-    # Returns $null when the file is not a PE image.
+    # Returns $null when the file is not a PE image. A file that has a PE signature but no valid
+    # optional header is reported in Errors, and is not counted as an image.
     $stream = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]'ReadWrite,Delete'))
     try {
         $reader = New-Object IO.BinaryReader($stream)
@@ -32,8 +33,16 @@ function Get-PeHeader([string] $Path) {
         $stream.Position = $pe
         if ($reader.ReadUInt32() -ne 0x4550) { return $null }
         $machine = $reader.ReadUInt16()
+        $stream.Position = $pe + 20
+        $optionalSize = $reader.ReadUInt16()
         $stream.Position = $pe + 24
         $magic = $reader.ReadUInt16()
+        # Smallest valid size: the fixed fields that come before the data directories.
+        $minimumSize = switch ($magic) { 0x10B { 96 } 0x20B { 112 } default { 0 } }
+        if (-not $minimumSize -or $optionalSize -lt $minimumSize -or $pe + 24 + $optionalSize -gt $stream.Length) {
+            [void] $errors.Add("$Path has a PE signature but no valid optional header")
+            return $null
+        }
         $stream.Position = $pe + 24 + 68   # Subsystem: same offset in PE32 and PE32+
         $subsystem = $reader.ReadUInt16()
         New-Object PSObject -Property @{
