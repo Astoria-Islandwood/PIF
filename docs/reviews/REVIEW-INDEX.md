@@ -6,8 +6,14 @@
 | [M0 corrections](M0-REVIEW-R2.md) | `7befedc` | APPROVE WITH CONDITIONS | [Six verified corrections](OPEN-ISSUES.md#original-m0-findings) |
 | [M0 ABI addendum](../research/codex/ABI-REVIEW.md) | `7befedc` | REQUEST CHANGES | [ABI findings](OPEN-ISSUES.md#abi-addendum) |
 | [M0 and ABI corrections](M0-REVIEW-R3.md) | [Working tree over `7befedc`](../research/codex/M0-R3-LOG.md#r3-1-snapshot) | APPROVE | [Two P3 follow-ups](OPEN-ISSUES.md#abi-addendum) |
+| [M0 SUA x64 stat study](M0-STAT-REVIEW.md) | [Working tree over `ec1fba8`](M0-STAT-REVIEW.md#2-reviewed-git-revision-and-working-tree-state) | APPROVE | [Evidence qualifications](OPEN-ISSUES.md#sua-x64-stat-study) |
 
 ## Review session log
+
+2026-12-28 · M0 addendum. IDA confirmed all 15 field stores. Independent analysis reproduced 395 checks
+and verified both successful protected-page sweeps. The original x64 behaviour is the recommended
+historical reference. ADR-001 stays Proposed. The owner has paused work before M1.
+[Findings and handoff](M0-STAT-REVIEW.md#7-implementation-findings)
 
 2026-12-28 · Third review. Codex verified ABI-01 through ABI-05 and INV-01. Eight SUA variants and four
 MSVC variants reproduced the records. New controls exposed partial listings and invalid compiler metadata

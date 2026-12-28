@@ -123,9 +123,8 @@ Each cell gives offset and size in bytes.
 | **`struct timeval`** | total 8, align 4 | total 8, align 4 |
 | `tv_sec`, `tv_usec` | 0, 4; 4 each | 0, 4; 4 each |
 
-Not measured: the remaining members of `struct stat`, which are the SUA-specific `st_attrs` and `st_info` and a
-reserved array. The library was tested for `st_mode` and `st_size` only, so nothing shows whether it fills the other
-members as declared.
+For x64, a [later study](SUA-X64-STAT-LAYOUT.md) accounts for all 232 bytes of `struct stat` and shows which of them the
+library writes. For x86, the SUA-specific `st_attrs` and `st_info` and the reserved array were not measured.
 
 `struct timespec` on x64 is a warning for any boundary. SUA and MSVC agree on its size (16), its alignment (8)
 and both offsets, but the widths of the members are swapped. The [comparison](../posix/DATA-MODEL.md#same-layout-different-meaning)

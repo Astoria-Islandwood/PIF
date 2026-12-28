@@ -2,17 +2,22 @@
 
 ## Current state
 
-**The historical baseline of M0 is ready for the owner's acceptance.** The [second review](reviews/M0-REVIEW-R2.md)
-verified all six corrections and supports starting M1. The added ABI study had further findings. They are corrected and
-await re-review. See the [M0 report](milestones/M0-REPORT.md) and the [response](reviews/M0-RESPONSE.md#second-review).
+**Paused before M1 by the owner.** The [third review](reviews/M0-REVIEW-R3.md) verified ABI-01 to ABI-05 and INV-01, and
+recommends accepting M0 and authorizing M1. The owner has not started M1.
+
+The owner then asked for one more M0 study: the [x64 `struct stat` of SUA](research/interix/SUA-X64-STAT-LAYOUT.md).
+[Codex approved the layout](reviews/M0-STAT-REVIEW.md) as the historical reference. Its three P3 findings are
+[corrected](reviews/M0-RESPONSE.md#stat-study) and await verification. ADR-001 stays Proposed.
 
 ## Next tasks
 
-1. Owner: accept the M0 baseline and approve the start of M1. Codex: verify ABI-01 to ABI-05 and INV-01.
-2. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
-3. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
-4. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
-5. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
+1. Codex: verify STAT-01 to STAT-03. Owner: accept the `struct stat` study.
+2. Owner: say when M1 may start. Nothing in M1 begins before that.
+3. Fix the two open P3 issues in the ABI runners, ABI-06 and ABI-07 ([register](reviews/OPEN-ISSUES.md)).
+4. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
+5. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
+6. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
+7. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
    requires. The data model (Q10) must be settled before M3 fixes any public type. M1 does not depend on it.
 
 ## Blockers
@@ -108,3 +113,47 @@ script, and the architecture, component, question, reference and report document
   second mismatch: `FILE` has another size there. The probe no longer uses `FILE` objects.
 - A runner that only looks for an expected failure also accepts unrelated failures. Check the exact reason, and add a
   control that must succeed.
+
+### 2026-12-28, fifth session: `struct stat` addendum
+
+**Completed.** [SUA-X64-STAT-LAYOUT.md](research/interix/SUA-X64-STAT-LAYOUT.md): a map of all 232 bytes, checked against the
+SDK, a compiled program, the original library and live calls. No code, public header or decision was changed.
+
+**Main findings**
+
+- `stat`, `lstat` and `fstat` write 15 fields one by one. They never touch the gaps or the reserved array.
+- Values that do not fit give no error: dates wrap from 2038, and block counts are wrong from
+  4 GiB - 511 bytes.
+- Ordinary programs call `PSXDLL.dll` directly, not through `PSXLIBC.DLL`.
+
+**Tests run**
+
+- Three jobs on the VM: 16 build variants, more than 30 objects, and a test with an inaccessible page. A script compared
+  all recorded calls with the rules in the report: 395 checks, no mismatch.
+- `psxdll.dll` read in REA with IDA and in `dumpbin`. The live files match the private copies.
+
+**What went wrong**
+
+- The C++ type check failed twice, because the function `stat` hides the structure of the same name. References to the
+  members solved it.
+- The first protected-page test could not map `/dev/zero`. Mapping an ordinary file works.
+
+### 2026-12-28, sixth session: corrections to the `struct stat` addendum
+
+**Completed.** STAT-01 to STAT-03 answered in the [response](reviews/M0-RESPONSE.md#stat-study). The observed behaviour is now
+a [compatibility test](../tests/compat/sua-x64-stat/README.md). No runtime code, public header or decision was changed.
+
+**Main findings**
+
+- The block count first wraps at 4 GiB - 511 bytes, now measured. It also does so for files that are not sparse.
+- `st_ctime` wraps like the other two times.
+- Shared C library builds, made with `cc -B dll`, call through `PSXLIBC.DLL` and give the same results.
+- SUA's `EFAULT` behaviour does not conflict with ADR-001, which has no rule for invalid memory.
+
+**Tests run.** One complete run on the VM: 968 single calls and 372 protected-page calls in two builds. 3713 checks passed.
+The checker rejected 20 damaged logs.
+
+**Lessons**
+
+- Mark a calculated limit as calculated until both sides of it have been measured.
+- Test a checker with damaged input. The first draft accepted a damaged log, because it tolerated a few missing bytes.

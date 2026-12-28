@@ -20,6 +20,12 @@ These are the errors POSIX.1-2024 specifies for these cases, according to the
 [M0 review](research/codex/EVIDENCE-MATRIX.md#posix-comparison-for-q7). The probe covers only basic cases. It is
 not evidence of POSIX conformance.
 
+### File information on x64
+
+The Windows 8 SUA x64 client is the first historical reference. The
+[compatibility test](../tests/compat/sua-x64-stat/README.md) records its `struct stat` results, including wrong ones: dates
+wrap from 2038, and block counts wrap from 4 GiB - 511 bytes. Changing any of this for PIF is a separate decision.
+
 ## Data models
 
 | Type | x86 | x64 |

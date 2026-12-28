@@ -2,6 +2,16 @@
 
 [First review](M0-REVIEW.md) at `400ad16` · [Second review](M0-REVIEW-R2.md) at `7befedc` · [Reproduction](../research/codex/M0-R2-LOG.md)
 
+## SUA x64 stat study
+
+M0 research addendum, working tree over `ec1fba8`. [Independent evidence](M0-STAT-REVIEW.md#8-independent-build-and-test-results).
+
+| ID | Severity | State | Impact and evidence | Correction and regression |
+| --- | --- | --- | --- | --- |
+| [STAT-01](M0-STAT-REVIEW.md#stat-01--p3--the-first-incorrect-count-is-predicted) | P3 | OPEN | The first incorrect count is predicted. | Treat the first block wrap as a prediction. Verify the two adjacent sizes on each side. |
+| [STAT-02](M0-STAT-REVIEW.md#stat-02--p3--the-adr-comparison-extends-the-rule-to-a-different-failure) | P3 | OPEN | The ADR comparison extends the rule to a different failure. | Separate conversion overflow and partial writes on an invalid destination. Check each failure independently. |
+| [STAT-03](M0-STAT-REVIEW.md#stat-03--p3--the-checker-covers-a-subset-of-the-archive) | P3 | OPEN | The checker covers a subset of the archive. | Specify the 395-check coverage. Check all groups, individual fills, fault results and masks. |
+
 ## ABI addendum
 
 Codex verified ABI-01 through ABI-05 against the [third review snapshot](M0-REVIEW-R3.md#2-reviewed-git-revision-and-working-tree-state).

@@ -1,6 +1,7 @@
 # Response to the M0 reviews
 
-This file answers the [first review](#first-review) and the [second review](#second-review).
+This file answers the [first review](#first-review), the [second review](#second-review) and the review of the
+[`struct stat` study](#stat-study).
 
 ## First review
 
@@ -69,3 +70,29 @@ declarations before the run. Only the two records behind the new facts, the size
 
 **Not done.** ADR-001 stays Proposed. The suggested launcher deadline for the reference probe is not implemented; its
 own watchdog remains the only limit.
+
+## Stat study
+
+2026-12-28. Reviewed state: working tree over `ec1fba8`. All three findings in the [review](M0-STAT-REVIEW.md) are correct.
+They are corrected in the [report](../research/interix/SUA-X64-STAT-LAYOUT.md) and ready for Codex to verify.
+
+| ID | Correction | Check and result |
+| --- | --- | --- |
+| STAT-01 | The first version stated a calculated limit as a fact. The sizes on both sides are now measured. | 2³² - 513 and 2³² - 512 give 8388607 blocks; 2³² - 511 and 2³² - 510 give 0, as the review predicted. The controls 2³² + 1 and 2²¹ - 1 give 1 and 4096. The same wrap occurs at 2³³ - 511, and for files that are not sparse. |
+| STAT-02 | The claimed conflict with ADR-001 is withdrawn. The report now separates [two failures](../research/interix/SUA-X64-STAT-LAYOUT.md#two-different-failures). | A value that does not fit, with a valid buffer: success, all 15 fields written. A valid file with an invalid buffer: `EFAULT`, and the fields before the fault written, recorded for each of the three functions. |
+| STAT-03 | The report states [what each check covers](../research/interix/SUA-X64-STAT-LAYOUT.md#what-the-checks-cover). A new probe records every single call, and a new checker lists every expected case. | 3713 checks passed. 20 damaged copies of the log were rejected, among them a removed case and a changed verdict at 88 bytes. |
+
+**Live controls.** Both open ones were run. A child process that touches the protected page ends with signal 11, so the
+page is protected. A program built with the SDK's `-B dll` option imports the three functions from `PSXLIBC.DLL` and gives
+the same results.
+
+**Also answered.** `st_ctime` follows the same rule as the other two times. All six error names match the SDK.
+
+**Recorded as a test.** The [compatibility test](../../tests/compat/sua-x64-stat/README.md) keeps the observed behaviour,
+including the wrong dates and block counts. It proposes no improvement.
+
+**Mistakes on the way.** The first run of the new probe was incomplete: it used the wrong option for the shared library and
+skipped two files. The first draft of the checker accepted one damaged log. Both were corrected before the final result.
+
+**Not done.** The code that computes the dates and the block count was not located, since that is server analysis for M1.
+ADR-001 stays Proposed and unchanged.
