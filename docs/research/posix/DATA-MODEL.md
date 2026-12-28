@@ -38,14 +38,28 @@ Clang 20.1.8 reports for its FreeBSD x86-64 target. That was a front-end check: 
 | `struct stat` | 132 | 232 | 48 | 48 | |
 | `struct timespec` | 8 | 16 | 16 | 16 | |
 | `struct timeval` | 8 | 8 | 8 | 8 | |
-| Pointer survives conversion to `long` | Yes | Yes | Yes | **No** | |
-| Calling convention | `cdecl` | Microsoft x64 | `cdecl` | Microsoft x64 | Different |
+| `unsigned long` holds every `uintptr_t` value | Yes | Yes | Yes | **No** | |
+| Calling convention, tested calls | `cdecl` | Microsoft x64 | `cdecl` | Microsoft x64 | Different |
 
 Empty cells were not measured. "None" means that the Windows headers do not define the type. In MSVC,
 `struct timeval` comes from the sockets header. `struct stat` has a different member order in SUA and MSVC.
 
-SUA x64 and MSVC x64 programs therefore pass arguments in the same way, but disagree on the size of `long`,
-`off_t`, `ino_t` and `time_t`, and on the structures that contain them.
+In the [call shapes that were tested](../interix/HISTORICAL-ABI.md#calling-conventions), SUA x64 and MSVC x64
+therefore pass arguments in the same way. They disagree on the size of `long`, `off_t`, `ino_t` and `time_t`, and on the
+structures that contain them. The SUA column describes the normal builds, not the mismatched `-N nol2ll` build.
+
+### Same layout, different meaning
+
+`struct timespec` shows why a boundary must convert values, and why checking its layout is not enough. The review
+pointed this out. On x64 both compilers report 16 bytes, alignment 8 and members at offsets 0 and 8:
+
+| Member | SUA x64 | MSVC x64 | If all 16 bytes are copied |
+| --- | --- | --- | --- |
+| `tv_sec`, offset 0 | 4 bytes | 8 bytes | MSVC reads 4 padding bytes as the upper half of the seconds |
+| `tv_nsec`, offset 8 | 8 bytes | 4 bytes | SUA reads 4 padding bytes as the upper half of the nanoseconds |
+
+A copy looks correct as long as the padding happens to be zero and the seconds are not negative. A useful test
+therefore fills the padding, uses negative values and compares the values that arrive.
 
 ## What POSIX.1-2024 requires
 
@@ -80,8 +94,9 @@ These follow from the measurements. How often they occur in real software is UNK
 
 - Code that stores a pointer or a `size_t` in a `long` loses the upper half.
 - Code that prints `size_t` or `off_t` with `%ld` or `%lu` reads the wrong width.
-- Any library whose binary interface contains `long` must agree with its callers. SUA's `-N nol2ll` option shows
-  the result when it does not: wrong values and no diagnostic.
+- Any library whose binary interface contains `long` must agree with its callers. SUA's `-N nol2ll` option gives an
+  example where it does not: one call returned a wrong file size and another printed a wrong number, without a
+  diagnostic. Variadic calls themselves still work when caller and receiver agree on the types.
 
 ## What an LP64 environment on Windows breaks
 
@@ -104,7 +119,8 @@ compiler is installed, so nothing was compiled, linked or run.
 
 An LP64 target for Windows therefore exists in a current compiler (OBSERVED). It does not match MSVC in two ways:
 `long double` has 16 bytes, and `va_list` has the size used by UNIX targets although the default calls are
-Microsoft's. Whether variadic calls between it and MSVC code work is UNKNOWN and must be tested first.
+Microsoft's. The review also found that its `va_list` is not the type Microsoft code uses, so one can never be passed
+to the other. Whether variadic calls between it and MSVC code work is UNKNOWN and must be tested first.
 
 ## Limits
 

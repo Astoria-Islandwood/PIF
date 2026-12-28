@@ -1,0 +1,7 @@
+library.FILE=size 144
+library.fstat.is_regular_file=yes
+library.fstat.size_is_21=no
+library.fstat.size_is_user_id=yes
+library.fstat.bytes_after_structure=unchanged
+library.printf.negative_long=4294967293 5
+library.printf.mixed=not run, limits.h does not match long

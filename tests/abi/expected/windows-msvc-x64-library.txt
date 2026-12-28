@@ -1,0 +1,6 @@
+library.fstat.is_regular_file=yes
+library.fstat.size_is_21=yes
+library.fstat.size_is_user_id=not applicable
+library.fstat.bytes_after_structure=unchanged
+library.printf.negative_long=-3 5
+library.printf.mixed=-2 2.50 -2147483648 text 4294967295 5

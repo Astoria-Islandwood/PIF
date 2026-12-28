@@ -9,9 +9,9 @@ code built with this SDK, not every release of Interix or SUA.
 - 32-bit SUA programs are ILP32. 64-bit SUA programs are LP64.
 - The compiler is not an LP64 compiler. The wrapper rewrites `long` in the source, while the C library and the
   headers expect LP64.
-- Without the rewriting the same SDK produces LLP64 programs that build without errors and misread library
-  results.
-- Arguments are passed by the ordinary Microsoft conventions, as in Windows programs.
+- With the option `-N nol2ll`, which turns the rewriting off, the same SDK builds LLP64 programs without errors.
+  In the test they misread a library result. The two normal builds, x86 and x64, read it correctly.
+- In the call shapes that were tested, arguments are passed by the ordinary Microsoft conventions.
 - `time_t` has 32 bits even in 64-bit programs. `wchar_t` has 16 bits, and `long double` has 64.
 
 ## Toolchains and targets
@@ -33,25 +33,33 @@ An x64 system does not imply x64 programs. SUA's own `/bin` holds 91 x64 and 79 
 
 For x64 the wrapper preprocesses the source, runs `/bin/l2ll`, and compiles the result (CONFIRMED by reading the
 wrapper). According to its comments, `l2ll` changes `long` to `long long` outside strings, leaves `long double`
-alone, and extends literals that end in `L`. The option `-N nol2ll` turns this off. The probe was built both ways:
+alone, and extends literals that end in `L`. The option `-N nol2ll` turns this off. The programs were built both
+ways. The right-hand column describes a deliberate mismatch, not a supported build:
 
-| Check on x64 | With rewriting | With `-N nol2ll` |
+| Check on x64 | `cc -m amd64` | `cc -m amd64 -N nol2ll` |
 | --- | --- | --- |
 | Data model | LP64 | LLP64 |
 | `sizeof(long)`, `sizeof(1L)` | 8, 8 | 4, 4 |
 | `off_t`, `ino_t` | 8 | 4 |
 | `struct stat` | 232 bytes | 132 bytes |
-| `LONG_MAX` in the headers | 64-bit | 64-bit, which no longer matches the type |
-| `fstat` on a 21-byte file gives `st_size` 21 | Yes | **No** |
-| `printf("%ld", -3)` | `-3` | **`4294967293`** |
-| Variadic function that reads a `long` set to `LONG_MIN` | Match | **Differ** |
+| `sizeof(LONG_MIN)`, `sizeof(ULONG_MAX)` | 8, 8 | 8, 8, which no longer matches `long` |
+| Macro `lp64` | 1 | 1, although `long` has 4 bytes |
+| The program's own variadic function, with typed arguments | 8 of 8 values arrive | 8 of 8 values arrive |
+| `fstat` on a 21-byte file gives `st_size` 21 | Yes | **No**, it gives the owner's user ID |
+| `sizeof(FILE)` | 152 | **144** |
+| `sprintf("%ld", (long) -3)` in the C library | `-3` | **`4294967293`** |
 
-The library therefore has a fixed LP64 interface. Calling it from code with a 4-byte `long` fails without any
-compiler error. The same applies to an x64 program compiled directly with `cl`, because only the wrapper runs
-`l2ll` (INFERRED).
+The wrong file size has a simple cause: with a 4-byte `long` the program reads `st_size` at offset 28, where the
+library stores `st_uid`. The size of `FILE` matters because `stdin`, `stdout` and `stderr` are elements of an array in
+the library. In the mismatched build the program computes a wrong address for `stderr`, and text written there was lost.
+
+In these cases the x64 C library expects LP64 callers. A caller with a 4-byte `long` gets wrong values and no
+compiler error. Such calls are undefined, so the values show what this build did and nothing more. An x64 program compiled directly with `cl` should have the same problem, because only the wrapper runs `l2ll`
+(INFERRED). Neither `lp64` nor `LONG_MAX` reveals the mismatch. Only `sizeof(long)` does.
 
 The rewriting has a cost. In C++, `long` and `long long` become one type, so a file that overloads a function
-on both compiles for x86 and fails for x64.
+on both compiles for x86 and fails for x64. The decorated names agree: `which(long)` is `?which@@YAHJ@Z` in the x86
+object and `?which@@YAH_J@Z`, the name for `__int64`, in the x64 object.
 
 ## `#define long` in the SDK headers
 
@@ -65,25 +73,32 @@ recommendation for PIF.
 
 ## Types
 
-Sizes in bytes. Alignment equals size for every type in this table.
+Sizes in bytes. The alignment, measured as the offset behind one `char` under the default packing, equals the size
+for every type in this table. The last column gives the declaration in the SDK headers.
 
-| Type | x86 | x64 | Signed |
-| --- | --- | --- | --- |
-| `int` | 4 | 4 | Yes |
-| `long` | 4 | 8 | Yes |
-| `unsigned long` | 4 | 8 | No |
-| `long long` | 8 | 8 | Yes |
-| `void *` | 4 | 8 | |
-| `size_t` | 4 | 8 | No |
-| `ssize_t`, `intptr_t`, `ptrdiff_t` | 4 | 8 | Yes |
-| `off_t` | 4 | 8 | Yes |
-| `ino_t` | 4 | 8 | No |
-| `time_t`, `clock_t` | 4 | 4 | Yes |
-| `pid_t` | 4 | 4 | Yes |
-| `mode_t`, `nlink_t`, `uid_t`, `gid_t`, `dev_t` | 4 | 4 | No |
-| `wchar_t` | 2 | 2 | No |
-| `double`, `long double` | 8 | 8 | |
-| `va_list` | 4 | 8 | |
+| Type | x86 | x64 | Signed | Declared as |
+| --- | --- | --- | --- | --- |
+| `int` | 4 | 4 | Yes | |
+| `long` | 4 | 8 | Yes | On x64 compiled as `long long` |
+| `unsigned long` | 4 | 8 | No | On x64 compiled as `unsigned long long` |
+| `long long` | 8 | 8 | Yes | |
+| `void *` | 4 | 8 | | |
+| `size_t` | 4 | 8 | No | `unsigned int`; on x64 `unsigned __int64` |
+| `ssize_t` | 4 | 8 | Yes | `int`; on x64 `__int64` |
+| `intptr_t`, `ptrdiff_t` | 4 | 8 | Yes | `ssize_t` |
+| `off_t`, `blksize_t`, `blkcnt_t` | 4 | 8 | Yes | `long` |
+| `ino_t` | 4 | 8 | No | `unsigned long` |
+| `time_t`, `suseconds_t`, `pid_t` | 4 | 4 | Yes | `int32_t` |
+| `clock_t` | 4 | 4 | Yes | `int32_t` |
+| `mode_t`, `nlink_t`, `uid_t`, `dev_t` | 4 | 4 | No | `u_int32_t` |
+| `gid_t` | 4 | 4 | No | `uid_t` |
+| `wchar_t` | 2 | 2 | No | `unsigned short` |
+| `double`, `long double` | 8 | 8 | | |
+| `va_list` | 4 | 8 | | |
+
+Equal size and signedness do not make two C types the same. On x86, `off_t` is `long` while `ssize_t` is `int`. The
+fixed-width and pointer-sized declarations explain why only some types grow on x64: `off_t` and `ino_t` depend on the
+rewriting, while `size_t` does not.
 
 ## Structures
 
@@ -101,17 +116,26 @@ Each cell gives offset and size in bytes.
 | `st_gid` | 24, 4 | 32, 4 |
 | `st_size` | 28, 4 | 40, 8 |
 | `st_atime`, `st_mtime`, `st_ctime` | 32, 36, 40; 4 each | 48, 52, 56; 4 each |
+| `st_blksize`, `st_blocks` | 44, 48; 4 each | 64, 72; 8 each |
 | **`struct timespec`** | total 8, align 4 | total 16, align 8 |
 | `tv_sec` | 0, 4 | 0, 4 |
 | `tv_nsec` | 4, 4 | 8, 8 |
 | **`struct timeval`** | total 8, align 4 | total 8, align 4 |
 | `tv_sec`, `tv_usec` | 0, 4; 4 each | 0, 4; 4 each |
 
-The rest of `struct stat` holds block counts, SUA-specific fields and reserved space. Those were not measured.
+Not measured: the remaining members of `struct stat`, which are the SUA-specific `st_attrs` and `st_info` and a
+reserved array. The library was tested for `st_mode` and `st_size` only, so nothing shows whether it fills the other
+members as declared.
+
+`struct timespec` on x64 is a warning for any boundary. SUA and MSVC agree on its size (16), its alignment (8)
+and both offsets, but the widths of the members are swapped. The [comparison](../posix/DATA-MODEL.md#same-layout-different-meaning)
+shows the consequence.
 
 ## Calling conventions
 
 Determined from the machine code of [`abi_calls.c`](../../../tests/abi/abi_calls.c), an original test file.
+
+The table covers one fixed call, one variadic call and two structure results.
 
 | Aspect | x64 | x86 |
 | --- | --- | --- |
@@ -122,12 +146,15 @@ Determined from the machine code of [`abi_calls.c`](../../../tests/abi/abi_calls
 | 8-byte structure result | `rax` | `eax` and `edx` |
 | 16-byte structure result | Through a hidden pointer | Through a hidden pointer |
 
-MSVC 14.51 on Windows 11 places every x64 argument in the same registers and stack slots, which agrees with the
+For these functions MSVC 14.51 on Windows 11 uses the same registers and stack slots on x64, which agrees with the
 Microsoft documentation (R15). Not tested: C++ exceptions, unwinding, structures passed by value to non-variadic
 functions, and callbacks from the subsystem.
 
-Variadic calls worked on both targets, within the program and into the C library, for `int`, `long`,
-`long long`, `double`, pointers and an 8-byte structure.
+Variadic calls were tested in two ways, on both targets:
+
+- Between two separately compiled files of one program: `int`, `long`, `long long`, `double`, a pointer and an
+  8-byte structure all arrived intact, with and without optimization.
+- Into the C library, through `sprintf`: `int`, `long`, `unsigned long`, `double` and a string.
 
 ## Predefined macros
 
@@ -144,8 +171,9 @@ Variadic calls worked on both targets, within the program and into the C library
 | `_MSC_VER` | 1700 | 1700 |
 | `__i386__`, `__x86_64__`, `__unix`, `__unix__` | Not defined | Not defined |
 
-Two traps for portable code follow. On x64, `_WIN64` is defined although `_WIN32` is not. And the conventional
-macros for LP64 are missing, so code that tests for them does not detect SUA's model.
+Three traps for portable code follow. On x64, `_WIN64` is defined although `_WIN32` is not. The conventional macros for
+LP64 are missing, so code that tests for them does not detect SUA's model. And `lp64` stays defined with `-N nol2ll`,
+so it does not prove that `long` has 8 bytes. Compare `sizeof(long)` and the limits at compile time instead.
 
 ## Reproduce
 

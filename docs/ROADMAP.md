@@ -7,7 +7,7 @@ personalities, unless the project owner explicitly expands the scope.
 
 | Milestone | Goal | State |
 | --- | --- | --- |
-| M0 | Establish the historical research baseline | Corrected after review, awaiting re-review |
+| M0 | Establish the historical research baseline | Baseline approved with conditions; ABI study corrected, awaiting re-review; owner acceptance pending |
 | M1 | Reconstruct the Interix/SUA architecture | Not started |
 | M2 | Evaluate modern NT environment-subsystem feasibility | Not started |
 | M3 | Implement the minimal independent POSIX runtime | Not started; needs architecture review |

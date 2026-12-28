@@ -11,7 +11,7 @@
 | Q7 | Does SUA behave as POSIX requires for the M0.4 calls? | PARTLY: the seven error cases agree with POSIX.1-2024 in the [review's comparison](codex/EVIDENCE-MATRIX.md#posix-comparison-for-q7) | Test `umask`, descriptor sharing, interruption and concurrency |
 | Q8 | Are LPC and shared memory still the transport in SUA? | HYPOTHESIS. Client DLLs import classic ports only; the server and session managers also import ALPC | M1: observe matched endpoints |
 | Q9 | Does Windows 11 keep any usable path for a third environment subsystem? | UNKNOWN; see below | M2 |
-| Q10 | Should the PIF SDK offer LP64 on x64, and how, given that MSVC has no such mode? | PROPOSED in [ADR-001](../decisions/ADR-001-DATA-MODEL.md); needs review and an owner decision | Before M8, and before any public type is fixed in M3 |
+| Q10 | Should the PIF SDK offer LP64 on x64, and how, given that MSVC has no such mode? | PROPOSED in [ADR-001](../decisions/ADR-001-DATA-MODEL.md); reviewed, needs its tests and an owner decision | Before M8, and before any public type is fixed in M3 |
 | Q11 | Is `Posix` in `Required` the installer's default or a later change? | ANSWERED for this build: the SUA component manifest appends it | None |
 | Q12 | Is `fork()` built on `RtlCloneUserProcess`? | HYPOTHESIS from imports | M1 |
 

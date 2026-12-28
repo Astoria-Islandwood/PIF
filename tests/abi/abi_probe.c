@@ -6,12 +6,16 @@
  * "long long", which is itself one of the types under test.
  *
  * Output is one "name=value" record per line and contains nothing specific to
- * a machine or user. Exit status 0 means only that the probe ran.
+ * a machine or user. Facts that vary between runs go to descriptor 2 as notes.
+ * Exit status 0 means only that the probe ran.
  *
- * abi_calls.c holds the functions for the calling-convention study.
+ * The probe must stay valid when the compiler and the C library disagree on
+ * "long". It therefore passes no "long" to the library and does not use FILE
+ * objects, whose size depends on it: "stderr" would be a wrong address.
+ * abi_library.c examines the library.
  */
 #ifdef _MSC_VER
-#define _CRT_SECURE_NO_WARNINGS     /* the probe uses sprintf */
+#define _CRT_SECURE_NO_WARNINGS     /* sprintf */
 #pragma warning(disable: 4116)      /* unnamed structure in ALIGNMENT */
 #endif
 #include <sys/types.h>
@@ -28,12 +32,17 @@
    ssize_t, pid_t or mode_t. */
 #include <winsock2.h>
 #include <basetsd.h>
+#include <io.h>
 #include <stdint.h>
+#define write _write
 #else
 #include <sys/time.h>
 #include <inttypes.h>
+#include <unistd.h>
 #endif
+#include "abi_receiver.h"
 
+/* The offset behind one char, under the packing in effect. */
 #define ALIGNMENT(type) ((unsigned) offsetof(struct { char c; type x; }, x))
 
 #define PUT_TYPE(name, type) \
@@ -96,6 +105,9 @@ static void probe_types(void)
     puts("type.nlink_t=not defined");
     puts("type.uid_t=not defined");
     puts("type.gid_t=not defined");
+    puts("type.blksize_t=not defined");
+    puts("type.blkcnt_t=not defined");
+    puts("type.suseconds_t=not defined");
 #else
     PUT_INTEGER("ssize_t", ssize_t);
     PUT_INTEGER("pid_t", pid_t);
@@ -103,6 +115,9 @@ static void probe_types(void)
     PUT_INTEGER("nlink_t", nlink_t);
     PUT_INTEGER("uid_t", uid_t);
     PUT_INTEGER("gid_t", gid_t);
+    PUT_INTEGER("blksize_t", blksize_t);
+    PUT_INTEGER("blkcnt_t", blkcnt_t);
+    PUT_INTEGER("suseconds_t", suseconds_t);
 #endif
 }
 
@@ -120,6 +135,13 @@ static void probe_structures(void)
     PUT_MEMBER(stat, st_atime);
     PUT_MEMBER(stat, st_mtime);
     PUT_MEMBER(stat, st_ctime);
+#ifdef _WIN32
+    puts("stat.st_blksize=not defined");
+    puts("stat.st_blocks=not defined");
+#else
+    PUT_MEMBER(stat, st_blksize);
+    PUT_MEMBER(stat, st_blocks);
+#endif
     PUT_STRUCT(timespec);
     PUT_MEMBER(timespec, tv_sec);
     PUT_MEMBER(timespec, tv_nsec);
@@ -128,113 +150,54 @@ static void probe_structures(void)
     PUT_MEMBER(timeval, tv_usec);
 }
 
-#ifdef _WIN32
-#define fileno _fileno
-#endif
-
-/*
- * Asks the C library to describe a file of known size. If this compiler and the
- * library disagree on the structure, the size comes back wrong. The room behind
- * the structure keeps the probe safe, and shows writes past its end.
- */
-static void probe_library_layout(void)
-{
-    union {
-        struct stat info;
-        unsigned char bytes[sizeof(struct stat) + 512];
-    } area;
-    size_t position;
-    FILE *file = tmpfile();
-
-    memset(&area, 0xA5, sizeof(area));
-    if (file == NULL || fputs("twenty-one characters", file) == EOF || fflush(file) != 0 ||
-        fstat(fileno(file), &area.info) != 0) {
-        puts("library.fstat=failed");
-        return;
-    }
-    fclose(file);
-    printf("library.fstat.is_regular_file=%s\n",
-           (area.info.st_mode & S_IFMT) == S_IFREG ? "yes" : "no");
-    printf("library.fstat.size_is_21=%s\n", area.info.st_size == 21 ? "yes" : "no");
-    position = sizeof(struct stat);
-    while (position < sizeof(area) && area.bytes[position] == 0xA5)
-        ++position;
-    printf("library.fstat.stays_inside_structure=%s\n",
-           position == sizeof(area) ? "yes" : "no");
-}
-
-/* Shows whether "long" is a full type of the compiler or a source rewrite. */
+/* Shows whether "long" is a full type of the compiler or a source rewrite, and
+   whether <limits.h> describes the "long" that the compiler uses. */
 static void probe_long(void)
 {
-    char text[64];
-    void *pointer;
-    long value;
-
     printf("literal.1=size %u\n", (unsigned) sizeof(1));
     printf("literal.1L=size %u\n", (unsigned) sizeof(1L));
     printf("literal.1UL=size %u\n", (unsigned) sizeof(1UL));
     printf("literal.1LL=size %u\n", (unsigned) sizeof(1LL));
     printf("text.long=%s\n", TEXT_OF(long));
-    printf("LONG_MAX.has_64_bits=%s\n", LONG_MAX > 2147483647 ? "yes" : "no");
-
-    value = 1;
-    value <<= sizeof(long) * CHAR_BIT - 2;
-    sprintf(text, "%ld", value);
-    printf("printf.ld.largest_power=%s\n", text);
-
-    if (sizeof(void *) == 8) {
-        /* Never dereferenced: a pointer value that needs more than 32 bits. */
-        pointer = (char *) 0 + ((size_t) 1 << (sizeof(void *) * 4 + 4));
-        value = (long) (size_t) pointer;
-        printf("pointer_through_long=%s\n",
-               (void *) (size_t) value == pointer ? "kept" : "truncated");
-    } else {
-        puts("pointer_through_long=kept");
-    }
+    printf("limits.LONG_MIN=size %u\n", (unsigned) sizeof(LONG_MIN));
+    printf("limits.ULONG_MAX=size %u\n", (unsigned) sizeof(ULONG_MAX));
+    printf("limits.match_long=%s\n",
+           sizeof(LONG_MIN) == sizeof(long) && sizeof(ULONG_MAX) == sizeof(unsigned long) ? "yes" : "no");
 }
 
-struct pair {
-    int first;
-    int second;
-};
-
-static int variadic_matches(int count, ...)
+/*
+ * Whether an address fits in "long" depends on the address. The record therefore
+ * uses an integer with a high bit set, and unsigned arithmetic, which is defined
+ * for every width. A real address is only noted.
+ */
+static void probe_pointer(void)
 {
-    va_list arguments;
-    struct pair pair;
-    int matches;
+    int object;
+    void *pointer = &object;
+    uintptr_t address = (uintptr_t) pointer;
+    char note[128];
+    uintptr_t high_bit = (uintptr_t) 1 << (sizeof(uintptr_t) * CHAR_BIT - 4);
 
-    va_start(arguments, count);
-    matches = va_arg(arguments, int) == -2;
-    matches += va_arg(arguments, double) == 2.5;
-    matches += va_arg(arguments, long) == LONG_MIN;
-    matches += va_arg(arguments, void *) == (void *) &variadic_matches;
-    matches += va_arg(arguments, long long) == ((long long) 1 << 40);
-    matches += va_arg(arguments, double) == -0.25;
-    pair = va_arg(arguments, struct pair);
-    matches += pair.first == 7 && pair.second == 9;
-    matches += va_arg(arguments, unsigned long) == ULONG_MAX;
-    va_end(arguments);
-    return matches == count;
+    printf("uintptr_t.high_bit_through_unsigned_long=%s\n",
+           (uintptr_t) (unsigned long) high_bit == high_bit ? "kept" : "lost");
+    printf("pointer.through_uintptr_t=%s\n", (void *) address == pointer ? "kept" : "lost");
+    sprintf(note, "note: a local object's address needs more than 32 bits: %s; through unsigned long: %s\n",
+            address >> 16 >> 16 != 0 ? "yes" : "no",
+            (uintptr_t) (unsigned long) address == address ? "kept" : "lost");
+    write(2, note, (unsigned) strlen(note));
 }
 
+/* The receiver is in another file, so the compiler cannot see both sides. */
 static void probe_variadic(void)
 {
     struct pair pair;
-    char text[128];
+    int object;
 
     pair.first = 7;
     pair.second = 9;
-    printf("variadic.own_function=%s\n",
-           variadic_matches(8, -2, 2.5, LONG_MIN, (void *) &variadic_matches,
-                            (long long) 1 << 40, -0.25, pair, ULONG_MAX) ? "match" : "differ");
-    sprintf(text, "%d %.2f %ld %s %lu %d", -2, 2.5, LONG_MIN, "text", ULONG_MAX, 5);
-    printf("variadic.library=%s\n", text);
-
-    /* A 32-bit variable passed for %ld, then a second value. Correct only if
-       the caller and the library agree on the width of long. */
-    sprintf(text, "%ld %d", (long) -3, 5);
-    printf("variadic.negative_long=%s\n", text);
+    printf("variadic.recovered=%d of 8\n",
+           count_matches(&object, -2, 2.5, LONG_LOWEST, (void *) &object, LONG_LONG_BIT_40, -0.25, pair,
+                         ULONG_HIGHEST));
 }
 
 #define PUT_MACRO(name) printf("macro.%s=%s\n", #name, \
@@ -269,8 +232,8 @@ int main(void)
 {
     probe_types();
     probe_structures();
-    probe_library_layout();
     probe_long();
+    probe_pointer();
     probe_variadic();
     probe_macros();
     return 0;

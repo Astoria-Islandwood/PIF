@@ -1,9 +1,11 @@
 # M0 report: research baseline
 
-**Status: reviewed once, corrected, awaiting re-review.** Date: 2026-12-28.
+**Status: awaiting the owner's acceptance.** Date: 2026-12-28. The two parts have separate results:
 
-Codex reviewed revision `400ad16` and [requested changes](../reviews/M0-REVIEW.md). This version includes the
-corrections. The [response](../reviews/M0-RESPONSE.md) lists each one with its test result.
+| Part | Review result | State |
+| --- | --- | --- |
+| Historical baseline | [Approved with conditions](../reviews/M0-REVIEW-R2.md) at `7befedc`; all six corrections verified | Ready for the owner's decision. The reviewer supports starting M1 |
+| Added ABI study | [Changes requested](../research/codex/ABI-REVIEW.md) at `7befedc` | [Corrected](../reviews/M0-RESPONSE.md#second-review), awaiting re-review. ADR-001 stays Proposed |
 
 The Windows 8 reference VM runs a working, genuine NT environment subsystem: Windows' own Session Manager
 starts the POSIX server. SUA programs were built for x86 and x64, and their behaviour was recorded. No
@@ -16,7 +18,7 @@ component has been disassembled yet, so its internals remain open.
 | M0.3 Reference inventory | Done |
 | M0.4 POSIX experiments | Done |
 | M0.5 Architecture report | This document |
-| Added: data model and ABI investigation | Done; [ADR-001](../decisions/ADR-001-DATA-MODEL.md) is Proposed |
+| Added: data model and ABI investigation | Corrected after review; [ADR-001](../decisions/ADR-001-DATA-MODEL.md) is Proposed |
 
 Evidence classes are CONFIRMED, OBSERVED (seen on this VM only), INFERRED, HYPOTHESIS and UNKNOWN. Source
 identifiers such as R1 refer to [REFERENCES.md](../REFERENCES.md).
@@ -83,8 +85,11 @@ The added investigation measured this in detail:
 - POSIX.1-2024 does not require LP64, but Windows' LLP64 model matches none of its named environments.
 - SUA's x64 ABI has a 32-bit `time_t`, which POSIX.1-2024 no longer allows. One ABI cannot serve old SUA
   binaries and modern POSIX source.
-- SUA and MSVC pass arguments in the same way on x64.
-- Without its source rewriting, the SUA SDK builds programs that silently read wrong file sizes.
+- SUA and MSVC pass arguments in the same way on x64 in the call shapes that were tested.
+- Both normal SUA builds, x86 and x64, read file sizes correctly. Only a build with the rewriting deliberately turned
+  off (`-N nol2ll`) read a wrong size, without any compiler error.
+- On x64, `struct timespec` has the same size, alignment and offsets in SUA and MSVC, but the widths of its members
+  are swapped. A boundary must therefore convert values, not copy structures.
 
 See [HISTORICAL-ABI.md](../research/interix/HISTORICAL-ABI.md) and [DATA-MODEL.md](../research/posix/DATA-MODEL.md).
 

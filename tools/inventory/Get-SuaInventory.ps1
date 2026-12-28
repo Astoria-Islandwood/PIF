@@ -29,9 +29,13 @@ function Get-PeHeader([string] $Path) {
         if ($stream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5A4D) { return $null }
         $stream.Position = 0x3C
         $pe = $reader.ReadUInt32()
-        if ($pe + 24 + 70 -gt $stream.Length) { return $null }
+        if ($pe + 4 -gt $stream.Length) { return $null }
         $stream.Position = $pe
         if ($reader.ReadUInt32() -ne 0x4550) { return $null }
+        if ($pe + 26 -gt $stream.Length) {
+            [void] $errors.Add("$Path has a PE signature but ends before its optional header")
+            return $null
+        }
         $machine = $reader.ReadUInt16()
         $stream.Position = $pe + 20
         $optionalSize = $reader.ReadUInt16()

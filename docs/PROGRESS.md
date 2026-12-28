@@ -2,19 +2,18 @@
 
 ## Current state
 
-**Milestone M0 was reviewed, and the requested changes are done. It awaits re-review.** The owner decides on
-acceptance and on the start of M1. See the [M0 report](milestones/M0-REPORT.md), the
-[review](reviews/M0-REVIEW.md) and the [response](reviews/M0-RESPONSE.md).
+**The historical baseline of M0 is ready for the owner's acceptance.** The [second review](reviews/M0-REVIEW-R2.md)
+verified all six corrections and supports starting M1. The added ABI study had further findings. They are corrected and
+await re-review. See the [M0 report](milestones/M0-REPORT.md) and the [response](reviews/M0-RESPONSE.md#second-review).
 
 ## Next tasks
 
-1. Codex: verify the corrections for M0-01 to M0-06. Owner: accept M0 and approve the start of M1.
+1. Owner: accept the M0 baseline and approve the start of M1. Codex: verify ABI-01 to ABI-05 and INV-01.
 2. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
 3. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
 4. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
-5. Codex: review [ADR-001](decisions/ADR-001-DATA-MODEL.md) and its two studies. Owner: decide on the data model
-   (Q10) before M3 fixes any public type. The tests that ADR-001 requires need a Clang compiler, which is not
-   installed.
+5. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
+   requires. The data model (Q10) must be settled before M3 fixes any public type. M1 does not depend on it.
 
 ## Blockers
 
@@ -89,3 +88,23 @@ script, and the architecture, component, question, reference and report document
 - The first library check expected SUA to write past a structure that is too small. It does not. The fields are
   misread instead, which the check with a file of known size shows.
 - Toolset 14.44 has no x64 or x86 run-time libraries on the host, so the probe cannot be linked with it.
+
+### 2026-12-28, fourth session: second review
+
+**Completed.** ABI-01 to ABI-05 and INV-01 confirmed and corrected. New in `tests/abi/`: `abi_receiver.c`,
+`abi_library.c` and `check_runner.sh`. The studies, ADR-001 and the M0 report now limit their claims to what was tested.
+
+**Tests run**
+
+- `run_abi_probe.sh` on the VM: eight builds, two listings and two C++ checks pass, `failures=0`.
+- `check_runner.sh` on the VM: the runner rejects all six kinds of damaged evidence.
+- `Invoke-HostAbiProbe.ps1`: complete pass. With damaged evidence it failed in four cases and reported one skip.
+- Inventory: six malformed files reported and two genuine files counted, in 64-bit and 32-bit PowerShell 5.1. The
+  full run on the VM gave the same result as before.
+
+**What went wrong**
+
+- In the first corrected version, the mismatched build silently lost a message written to `stderr`. The cause is a
+  second mismatch: `FILE` has another size there. The probe no longer uses `FILE` objects.
+- A runner that only looks for an expected failure also accepts unrelated failures. Check the exact reason, and add a
+  control that must succeed.
