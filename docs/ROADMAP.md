@@ -8,7 +8,7 @@ personalities, unless the project owner explicitly expands the scope.
 | Milestone | Goal | State |
 | --- | --- | --- |
 | M0 | Establish the historical research baseline | Accepted by the owner on 2026-12-29, with the ABI and `struct stat` studies |
-| M1 | Reconstruct the Interix/SUA architecture | Not started |
+| M1 | Reconstruct the Interix/SUA architecture | In progress; started by the owner on 2026-12-29 |
 | M2 | Evaluate modern NT environment-subsystem feasibility | Not started |
 | M3 | Implement the minimal independent POSIX runtime | Not started; needs architecture review |
 | M4 | Filesystem and file descriptor semantics | Not started |

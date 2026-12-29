@@ -46,16 +46,16 @@ imports only. The client DLLs import `LdrLoadDll`, and the server and session ma
 
 - **Transport.** All four client DLLs import only the classic port calls `NtConnectPort` and
   `NtRequestWaitReplyPort`. `psxss.exe` imports both classic and ALPC server calls. `posix.exe` and
-  `psxrun.exe` import both kinds of client call. All of them import section-mapping calls. HYPOTHESIS:
-  programs use classic ports and shared memory, as in 1997, and ALPC serves the session managers. No
-  endpoint pair has been observed.
-- **Process creation.** `psxdll.dll` imports `RtlCloneUserProcess` and `RtlCreateUserProcess`. HYPOTHESIS:
-  the first implements `fork()`.
+  `psxrun.exe` import both kinds of client call. All of them import section-mapping calls. M1 confirmed that
+  programs use classic ports and shared memory, as in 1997, and that ALPC serves the session managers.
+  See [PROCESS-MODEL.md](PROCESS-MODEL.md#messages-between-a-program-and-the-server).
+- **Process creation.** `psxdll.dll` imports `RtlCloneUserProcess` and `RtlCreateUserProcess`. The first is
+  the core of [`fork()`](PROCESS-MODEL.md#fork).
 - **Signals.** `psxss.exe` imports `NtQueueApcThread` and the thread-context calls. HYPOTHESIS: these
   deliver signals.
 - **Driver.** `psxdrv.sys` is registered as a file-system driver with demand start, and it was running.
-  It imports no `FsRtl` or filter-manager functions, so a full filesystem driver is unlikely (INFERRED).
-  Its purpose is UNKNOWN.
+  It is not a filesystem. It keeps times and flags that processes share through an open file. The server opens
+  its device and hands the handles to programs. See [DEPENDENCIES.md](DEPENDENCIES.md#kernel-driver-psxdrvsys).
 - **`posixsscom.dll`** exports functions including `ConnectToPSXSS`, `RequestToPSXSS`,
   `WaitForNotification`, `SuspendProcess` and `ResumeProcess`. HYPOTHESIS: it supports the Visual Studio
   debugger add-in.

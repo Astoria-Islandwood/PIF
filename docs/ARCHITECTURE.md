@@ -47,14 +47,16 @@ flowchart LR
     app[POSIX program] --> dll[psxdll.dll]
     app -.->|only if linked to the dynamic libc| libc[PSXLIBC.DLL]
     libc --> dll
-    dll -.->|classic ports and sections| ss
+    dll -->|LPC port and shared section| ss
     dll --> nt[ntdll.dll]
     ss --> nt
-    con[posix.exe: console<br/>psxrun.exe: no controlling terminal] -.->|classic ports and ALPC| ss
-    drv[psxdrv.sys<br/>role unknown]
+    con[posix.exe: console<br/>psxrun.exe: no controlling terminal] -->|ALPC| ss
+    ss -->|loads, opens| drv[psxdrv.sys<br/>shared state of open files]
+    dll -->|handles from the server| drv
 ```
 
-Solid lines show process parentage or direct imports. Dotted lines are optional links or hypotheses. Direct
+Solid lines show process parentage or direct imports. Lines to `psxss.exe` are
+[messages](research/interix/PROCESS-MODEL.md#messages-between-a-program-and-the-server). Dotted lines are optional links. Direct
 imports are not a complete list of dependencies, because most components can also load DLLs at run time.
 
 | Aspect | OpenNT 1997 | Windows 8 SUA |
@@ -62,8 +64,8 @@ imports are not a complete list of dependencies, because most components can als
 | Server, client DLL, console manager | Three components | Same three, still present |
 | Server start | First use by default | At boot, by `smss.exe`, on this VM |
 | Session managers | `POSIX.EXE` | `posix.exe`, plus `psxrun.exe` without a console |
-| Kernel driver | Not mentioned | `psxdrv.sys`, running |
-| Transport | LPC and shared memory | HYPOTHESIS: the same for programs. Only the server and the session managers import ALPC calls |
+| Kernel driver | Not mentioned | `psxdrv.sys`, running. Holds [times and flags of open files](research/interix/DEPENDENCIES.md#kernel-driver-psxdrvsys) |
+| Transport | LPC and shared memory | The [same for programs](research/interix/PROCESS-MODEL.md), on top of ALPC in the kernel. The session managers call ALPC directly |
 | x64 data model | Not applicable | LP64, by source rewriting |
 
 ## Candidates for PIF

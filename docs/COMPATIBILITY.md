@@ -26,6 +26,17 @@ The Windows 8 SUA x64 client is the first historical reference. The
 [compatibility test](../tests/compat/sua-x64-stat/README.md) records its `struct stat` results, including wrong ones: dates
 wrap from 2038, and block counts wrap from 4 GiB - 511 bytes. Changing any of this for PIF is a separate decision.
 
+### State shared through open files
+
+Another [compatibility test](../tests/compat/sua-open-file-state/README.md) records times, `O_APPEND`, set-id bits and removal
+as related processes see them, on x86 and x64. It includes a SUA error: after `fcntl` sets `O_APPEND`, writes do not
+change the visible modification time until the file is closed.
+
+### Process creation
+
+A third [compatibility test](../tests/compat/sua-fork/README.md) records what `fork` and `vfork` share, the order of
+`pthread_atfork` handlers, and errors for invalid buffers, on x86 and x64.
+
 ## Data models
 
 | Type | x86 | x64 |

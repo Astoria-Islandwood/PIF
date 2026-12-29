@@ -2,7 +2,7 @@
 
 ## Current state
 
-**The owner accepted M0 on 2026-12-29, including the `struct stat` study. M1 is paused until the owner starts it.** The
+**The owner accepted M0 on 2026-12-29, including the `struct stat` study. The owner then started M1 the same day.** The
 [third review](reviews/M0-REVIEW-R3.md) verified ABI-01 to ABI-05 and INV-01.
 
 The owner asked for one more M0 study after that review: the [x64 `struct stat` of SUA](research/interix/SUA-X64-STAT-LAYOUT.md).
@@ -14,13 +14,23 @@ The [fifth review](reviews/M0-REVIEW-R5.md) verified ABI-06, the last open ABI i
 checks have one [known limit](../tests/abi/README.md#complete-listings): they can miss an instruction that is absent from both
 listings. The recorded measurements are not affected.
 
+M1, step 1 is done: [`psxdrv.sys`](research/interix/DEPENDENCIES.md#kernel-driver-psxdrvsys) keeps state that processes share
+through open files. The study found no requirement for a driver in PIF, and the decision is deferred (Q3). Codex confirmed the
+explanation of the driver and of the `O_APPEND` error, and reported M1-DRV-01 to M1-DRV-05. All five are corrected.
+
+M1, step 2: [PROCESS-MODEL.md](research/interix/PROCESS-MODEL.md) answers how programs talk to the server (Q8) and how `fork()`
+works (Q12). Codex confirmed both answers for this build. Its second review found the first seven findings addressed, and
+reported three more, which are corrected. Its third review found no open points except the low M1-FORK-07, now
+[corrected](reviews/M1-RESPONSE.md#step-2-acceptance). **The owner accepted step 2 on 2026-12-29 and started step 3.**
+
 ## Next tasks
 
-1. Owner: say when M1 may start. Nothing in M1 begins before that.
-2. M1: analyse `psxdrv.sys` first, since it decides how much a user-mode design can reproduce (Q3).
-3. M1: confirm the transport and the `fork()` mechanism in `psxdll.dll` and `psxss.exe` (Q8, Q12).
-4. M1: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2).
-5. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
+1. M1, step 3: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2). List for each exported function whether it
+   runs locally, asks the server, or both, and write `RUNTIME.md`.
+2. M1, step 4: signals, `exec`, exit and sessions, for `PROCESS-MODEL.md`. Leads, not yet studied: the server queues APCs
+   to a hidden signal thread, and that thread changes the context of the interrupted one.
+3. M1, last step: the rest of `DEPENDENCIES.md` and `M1-REPORT.md`.
+4. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
    requires. The data model (Q10) must be settled before M3 fixes any public type. M1 does not depend on it.
 
 ## Blockers
@@ -197,3 +207,82 @@ test case can also fail for the wrong reason: one edit removed the function name
 the listing checks can miss. Only documentation was changed, so no tests were run again.
 
 **Lesson.** Two outputs of the same tool check each other only as long as they are not damaged in the same way.
+
+### 2026-12-29, second session: M1 step 1, the kernel driver
+
+**Completed.** All of `psxdrv.sys` read, and its use in the server and the client DLL. New: `DEPENDENCIES.md` and
+`tests/compat/sua-open-file-state/`. No runtime code, public header or decision was changed.
+
+**Tests run**
+
+- `sua-open-file-state` on the VM: `failures=0` on x64 and x86. A copy with one wrong expected line gave `failures=2`.
+- Opening `\Device\PsxDrv` from an administrator's program: access denied. `\Device\Null` as a control: opened.
+
+**What went wrong**
+
+- The first timing runs lasted only one or two ticks of the VM's 16 ms clock and were useless. Runs must last many ticks.
+
+**Lesson.** Predict results from the code before running a test. The `F_SETFL` error was first seen in the code, then
+confirmed with two controls.
+
+### 2026-12-29, third session: review of step 1, and M1 step 2
+
+**Completed.** M1-DRV-01 to M1-DRV-05 corrected. The shared test code moved to `tests/compat/lib/`. The message protocol and
+`fork()` read at both ends. New: `PROCESS-MODEL.md`, `tests/compat/sua-fork/`. No runtime code, public header or decision was
+changed.
+
+**Tests run**
+
+- `sua-open-file-state` with the new runner: `failures=0`, 43 observations each. Four broken copies of the job: exit code 1.
+- `sua-fork`: passed, 14 observations inside and 13 outside, on x64 and x86. Two controls failed as they should.
+
+**What went wrong**
+
+- One prediction was wrong. An invalid buffer below 2048 bytes was expected to kill the program, but gives `EFAULT`. The
+  client copies inside an exception handler, which the decompiler does not show.
+- In SUA's `ksh`, `stop` is a predefined alias. `diff` is not installed. `psxrun.exe` starts a shell without a path.
+
+**Lesson.** Decompiler output hides exception handlers. Check the handler tables of a function before predicting a crash.
+
+### 2026-12-29, fourth session: review of M1 step 2
+
+**Completed.** The seven findings of Codex's review corrected. Changed: `tests/compat/sua-fork/`, `PROCESS-MODEL.md`,
+`DEPENDENCIES.md`, `M1-RESPONSE.md`. No runtime code, public header or decision was changed.
+
+**Tests run**
+
+- `sua-fork`: passed, 14 observations inside and 15 outside, on x64 and x86. Five broken copies of the job: exit code 1.
+- Its observer on the host, with made-up data: 2 good and 12 wrong views, 1 good and 3 wrong port lists, all judged correctly.
+- `sua-open-file-state`: passed again, 43 observations each.
+
+**What went wrong**
+
+- The old `sua-fork` ignored how its 40 children ended, and looked at the handles of only one of them.
+- The published time ratio came from two selected runs. Later runs had outliers, and the table was not updated.
+
+**Lessons.** A test must check every process it starts. A published range needs a rule for which runs count, and that rule must be
+applied again after each new run.
+
+### 2026-12-29, fifth session: second review of M1 step 2
+
+**Completed.** M1-FORK-05, M1-FORK-06 and M1-DRV-07 corrected. Changed: `tests/compat/sua-fork/`, `PROCESS-MODEL.md`,
+`DEPENDENCIES.md`, `M1-RESPONSE.md`. No runtime code, public header or decision was changed.
+
+**Tests run**
+
+- `sua-fork`: passed twice, 14 observations inside and 17 outside, on x64 and x86. Seven broken copies of the job: exit code 1.
+- Its observer on the host, with made-up data, in PowerShell 5.1 and 7: all good and wrong cases judged correctly.
+- `sua-open-file-state` was not changed and not run again.
+
+**What went wrong**
+
+- The observer compared totals, so two wrong processes could cancel out. It also accepted a sample without a server.
+
+**Lesson.** Check each process against its own expected value. A missing measurement must fail, not count as zero.
+
+### 2026-12-29, sixth session: acceptance of M1 step 2
+
+**Completed.** Codex recommended accepting step 2, and the owner accepted it. M1-FORK-07 corrected in `tests/compat/sua-fork/`.
+
+**Tests run.** The observer on the host, with made-up data, in PowerShell 5.1 and 7: 3 good and 22 wrong views, all judged correctly.
+The job with this last change has not run on the VM yet.

@@ -1,0 +1,17 @@
+processes 41
+children-of-the-first-process 40
+threads 2 in 41
+port-handles 1 in 41
+sections-also-in-server 1 in 41
+section-objects-behind-them 41
+size-of-these-sections 131072 in 41
+mapped-regions-of-that-size 1 in 41
+children-with-a-section-of-the-parent 0
+file-handles-of-the-first-process 2
+file-handles-of-children 1 in 40
+file-objects-behind-them 1
+driver-access-of-the-first-process 1+3
+child-numbers 0 to 39, each once
+driver-access-of-children-by-kept-descriptor dupfd:3 in 10, open:1 in 30
+driver-access-of-the-first-process-for-other-files 12019f
+children-waiting-for-a-reply-in-each-sample 40
