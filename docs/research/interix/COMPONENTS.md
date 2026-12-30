@@ -33,7 +33,8 @@ value 7. Three files could not be read and were not classified.
 
 An import shows that a component can call a function. It does not show when or why. The table lists direct
 imports only. The client DLLs import `LdrLoadDll`, and the server and session managers import
-`LoadLibraryExW`, so they can load further DLLs at run time. Which ones is UNKNOWN.
+`LoadLibraryExW`, so they can load further DLLs at run time. `psxdll.dll` does this with `kernel32.dll` in
+[two cases](RUNTIME.md#layers). For the others it is UNKNOWN.
 
 | Component | Imports | Reading |
 | --- | --- | --- |
@@ -59,7 +60,8 @@ imports only. The client DLLs import `LdrLoadDll`, and the server and session ma
 - **`posixsscom.dll`** exports functions including `ConnectToPSXSS`, `RequestToPSXSS`,
   `WaitForNotification`, `SuspendProcess` and `ResumeProcess`. HYPOTHESIS: it supports the Visual Studio
   debugger add-in.
-- **`psxdllsvr.dll`** resembles `psxdll.dll` closely in imports and export count. Its purpose is UNKNOWN.
+- **`psxdllsvr.dll`** looks like a second build of `psxdll.dll` for programs whose C library holds the locale (INFERRED). Only
+  programs of the optional SVR-5 utilities were found to name it. They are not installed here. See [RUNTIME.md](RUNTIME.md#psxdlldll-and-psxdllsvrdll).
 
 ## Startup
 

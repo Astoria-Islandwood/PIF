@@ -75,4 +75,29 @@ accepted it and asked for one correction before the commit.
 
 | ID | Severity | Correction | Check and result |
 | --- | --- | --- | --- |
-| M1-FORK-07 | Low | The observer collects the child numbers from the marker names under both prefixes and requires 0 to 39, each once. Any other set is printed and fails. | Made-up data: number 39 changed to 99, number 00 used again under the other prefix, and a child with two markers are rejected. The run on the VM is still to be done. |
+| M1-FORK-07 | Low | The observer collects the child numbers from the marker names under both prefixes and requires 0 to 39, each once. Any other set is printed and fails. | Made-up data: number 39 changed to 99, number 00 used again under the other prefix, and a child with two markers are rejected. On the VM, the job passed, and the copies with number 99, with number 00 twice and with swapped descriptors failed. |
+
+## Step 3: first review
+
+2026-12-30. Author: Claude. The owner passed on Codex's review of step 3 as text. It closed M1-FORK-07 and reported six findings.
+All six were checked against the code and the logs and are correct.
+
+| ID | Severity | Correction | Check and result |
+| --- | --- | --- | --- |
+| M1-ROUTE-01 | Medium | The [observer](../../tests/compat/sua-call-route/observe.ps1) identifies a server thread by its ID and start time. If a thread ends or its count goes back, the case is `unclear`. | Made-up data: an ended thread, a reused thread ID, and a count that goes back while another grows are rejected. A copy of the job in which one thread disappears fails on the VM. |
+| M1-ROUTE-02 | Medium | The names of the cases are compared, in order, in both expected files and in the output of the program. | Made-up data: a missing, extra, renamed, repeated or moved name is rejected. Two copies of the job, with a repeated name in `expected-routes.txt` and in the output, fail on the VM. |
+| M1-RT-01 | Medium | The [study](../research/interix/RUNTIME.md#how-a-function-reaches-the-server) says that the client keeps a copy of the user and group IDs, used by `access`, while the functions that return IDs ask the server every time. The branches for different IDs and `/net` are marked as known from the code only. | Read again in the code. |
+| M1-RT-02 | Medium | The classes are described as valid only under their stated exclusions. A second table counts all paths: 365 of the 467 functions have some path to the server, 102 have none. | Counted again without the exclusions. |
+| M1-RT-03 | Low | 59 names, not 58. The statements about other users of `psxdllsvr.dll` are limited to what the scans covered. Common source and locale ownership are INFERRED. | Export and import tables compared again. |
+| M1-RT-04 | Low | The request before a wait can be skipped by an early return, and tracing adds others. The result for `stat` and `fstat` is an average of thread switches. | Read again in the code. |
+
+## Step 3: second review
+
+2026-12-30. Codex ran the corrected job itself on the VM, where it passed, and reported two findings. Both are correct.
+
+| ID | Severity | Correction | Check and result |
+| --- | --- | --- | --- |
+| M1-ROUTE-03 | Medium | `expected-routes.txt` may contain only `local` and `server`. Anything else stops the job. In addition, an `unclear` measurement always fails, whatever is expected. | Host: 47 checks in PowerShell 5.1 and 7. VM: the copy from the review, with a missing thread and `getenv unclear`, now fails. It also fails with the check of the file switched off. `getenv unclear` alone fails too. |
+| M1-RUNTIME-01 | Low | The [study](../research/interix/RUNTIME.md#which-functions-go-where) names the runs behind its figures and gives totals over 5000 calls. It no longer says that each call caused a switch. | All logs were read again. In the seven passing runs, local cases reach at most 15 and server cases at least 5007. The first two runs alone reach 12. The empty function reaches 15 as well. |
+
+**Re-check.** Codex verified M1-ROUTE-03 and M1-RUNTIME-01, found no remaining blocker and recommended accepting step 3.

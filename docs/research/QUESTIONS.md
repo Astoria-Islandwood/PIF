@@ -3,10 +3,10 @@
 | ID | Question | State | Next step |
 | --- | --- | --- | --- |
 | Q1 | Which SUA components, versions and architectures are on the VM? | ANSWERED: see [COMPONENTS.md](interix/COMPONENTS.md) | None |
-| Q2 | What do `psxdllsvr.dll`, `psxdrv.sys`, `psxrun.exe` and `posixsscom.dll` do? | PARTLY: `psxdrv.sys` is [explained](interix/DEPENDENCIES.md#kernel-driver-psxdrvsys). `psxrun.exe` starts a program without a controlling terminal, according to its manual page | M1: static analysis |
+| Q2 | What do `psxdllsvr.dll`, `psxdrv.sys`, `psxrun.exe` and `posixsscom.dll` do? | PARTLY: `psxdrv.sys` is [explained](interix/DEPENDENCIES.md#kernel-driver-psxdrvsys). `psxdllsvr.dll` looks like a [second build](interix/RUNTIME.md#psxdlldll-and-psxdllsvrdll) of `psxdll.dll` that leaves the locale to the C library (INFERRED). Programs of the optional SVR-5 utilities name it. `psxrun.exe` starts a program without a controlling terminal, according to its manual page | M1: static analysis |
 | Q3 | What is the role of the kernel driver, and which POSIX operations depend on it? | Role: ANSWERED for this build. It keeps times and flags of open files, so that `read` and `write` can bypass the server. Dependent operations: PARTLY. The [list](interix/DEPENDENCIES.md#who-uses-it) comes from static analysis and is not claimed to be complete | Older releases are UNKNOWN |
 | Q4 | How is the subsystem registered on Windows 8? | ANSWERED: a `Posix` value under `Session Manager\SubSystems`; `smss.exe` starts it | None |
-| Q5 | Which compilers work, and what does `cc` pass to them? | ANSWERED for VS 2012 x86 and x64. No GCC program is installed, only part of its directory tree | None |
+| Q5 | Which compilers work, and what does `cc` pass to them? | ANSWERED for VS 2012 x86 and x64. No GCC program is installed, only part of its directory tree. The installer on the VM contains GCC 3.3 and 4.2 for x86, which were not installed | None |
 | Q6 | Do generated executables carry PE subsystem value 7? | ANSWERED: yes, x86 and x64 | None |
 | Q7 | Does SUA behave as POSIX requires for the M0.4 calls? | PARTLY: the seven error cases agree with POSIX.1-2024 in the [review's comparison](codex/EVIDENCE-MATRIX.md#posix-comparison-for-q7) | Test `umask`, descriptor sharing, interruption and concurrency |
 | Q8 | Are LPC and shared memory still the transport in SUA? | ANSWERED for this build: yes for programs, on top of ALPC in the kernel. The session managers call ALPC directly. See [PROCESS-MODEL.md](interix/PROCESS-MODEL.md) | Review |

@@ -23,15 +23,19 @@ works (Q12). Codex confirmed both answers for this build. Its second review foun
 reported three more, which are corrected. Its third review found no open points except the low M1-FORK-07, now
 [corrected](reviews/M1-RESPONSE.md#step-2-acceptance). **The owner accepted step 2 on 2026-12-29 and started step 3.**
 
+M1, step 3 is written: [RUNTIME.md](research/interix/RUNTIME.md) shows for each of the 467 exported functions whether it runs in the
+program, asks the server, or both. Programs of the optional SVR-5 utilities name `psxdllsvr.dll` (Q2). Codex reviewed it twice,
+and all eight findings are [corrected](reviews/M1-RESPONSE.md#step-3-first-review). Its re-check found no open points and recommended
+accepting step 3. **The owner then approved the commit and paused the work before step 4.**
+
 ## Next tasks
 
-1. M1, step 3: find out what separates `psxdllsvr.dll` from `psxdll.dll` (Q2). List for each exported function whether it
-   runs locally, asks the server, or both, and write `RUNTIME.md`.
-2. M1, step 4: signals, `exec`, exit and sessions, for `PROCESS-MODEL.md`. Leads, not yet studied: the server queues APCs
+1. M1, step 4, only after the owner's go-ahead: signals, `exec`, exit and sessions, for `PROCESS-MODEL.md`. Leads, not yet studied: the server queues APCs
    to a hidden signal thread, and that thread changes the context of the interrupted one.
-3. M1, last step: the rest of `DEPENDENCIES.md` and `M1-REPORT.md`.
-4. Owner: decide whether Clang may be installed for the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md)
-   requires. The data model (Q10) must be settled before M3 fixes any public type. M1 does not depend on it.
+2. M1, last step: the rest of `DEPENDENCIES.md` and `M1-REPORT.md`.
+3. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
+   installed with Visual Studio 2026, which the text of ADR-001 does not say yet. The data model (Q10) must be settled before M3
+   fixes any public type. M1 does not depend on it.
 
 ## Blockers
 
@@ -285,4 +289,35 @@ applied again after each new run.
 **Completed.** Codex recommended accepting step 2, and the owner accepted it. M1-FORK-07 corrected in `tests/compat/sua-fork/`.
 
 **Tests run.** The observer on the host, with made-up data, in PowerShell 5.1 and 7: 3 good and 22 wrong views, all judged correctly.
-The job with this last change has not run on the VM yet.
+The job with this last change ran on the VM in the next session.
+
+### 2026-12-29, seventh session: M1 step 3
+
+**Completed.** Both client DLLs compared, all exported functions classified, the server's request table matched with the client.
+New: `RUNTIME.md`, `tests/compat/sua-call-route/`. No runtime code, public header or decision was changed.
+
+**Tests run**
+
+- `sua-call-route`: passed twice, 48 cases on x64 and x86. Three broken copies of the job: exit code 1.
+- `sua-fork` with the correction of M1-FORK-07: passed. Three broken copies: exit code 1.
+- The SUA installer on the VM was read in memory, without unpacking or installing it.
+
+**What went wrong**
+
+- The script that classified the functions did not follow calls through pointers, so `access` was placed wrongly. The test found it.
+- It also hid the request that `sem_wait` and three other waiting functions always send. Reading the code found that.
+- `access("/dev/null")` was predicted without reading the code for that case, and the prediction was wrong.
+
+**Lesson.** A call graph is incomplete until its indirect calls are listed. Check a classification with a test that can disagree.
+
+### 2026-12-30, eighth session: reviews of M1 step 3
+
+**Completed.** Eight findings from two Codex reviews corrected: three in the observer of `sua-call-route`, five in the text. See
+[M1-RESPONSE.md](reviews/M1-RESPONSE.md#step-3-first-review). No runtime code, public header or decision was changed.
+
+**Tests run**
+
+- `sua-call-route`: the present form passed twice on the VM. Nine broken copies: exit code 1.
+- The observer on the host, with made-up data, in PowerShell 5.1 and 7: 47 checks passed.
+
+**Lesson.** A test must not accept its own error value as an expected result. A published limit must name the runs it comes from.

@@ -61,4 +61,5 @@ The job also fails in these cases:
 Verified on 2026-12-29: passed. Seven broken copies failed as they should: one wrong line in `expected-outside.txt`, `fork` in
 place of the last `vfork` (42 processes), a child that ends with status 1, a child that ends by a signal, one more required
 port that does not exist, two children with swapped descriptors, and one sample without the server. After that, the check of the
-child numbers was made stricter. That change was tested on the host with made-up data, and not yet on the VM.
+child numbers was made stricter. The changed test passed on the VM, and three more broken copies failed as they should: a child
+number changed to 99, a child number used twice, and the swapped descriptors again.
