@@ -27,7 +27,7 @@ OBSERVED on the Windows 11 host, build 26300:
   imported by SUA's client DLL.
 
 Surviving configuration values and exports are not evidence that the subsystem mechanism still works. Of these functions, only
-`RtlCreateUserProcess` was called, in the test of M2, step 2.
+`RtlCreateUserProcess` was called, in the tests of M2, steps 2 and 3.
 
 Answered for build 26300 on 2026-12-31: the kernel still creates a process from an image with subsystem 7, and a tiny program
 [runs](windows11/SUBSYSTEM-ENTRY.md#tested-start) if `CreateProcess` is not used.
@@ -36,6 +36,7 @@ Open parts of Q9 for M2, all UNKNOWN. The first was [read in the code](windows11
 
 - Whether an entry with another name is still started, and with which limits.
 - Whether an unchanged Windows program can start a POSIX program through PIF, as in Windows 8. A launcher of PIF does not answer this.
-- Whether a server that the Session Manager did not start can serve programs without a registration. In Windows 8, the registered
-  port did no work after the registration, so programs may not need it (HYPOTHESIS).
+- Whether a server that the Session Manager did not start can do all the work without a registration. In Windows 8, the registered
+  port did no work after the registration, so programs may not need it (HYPOTHESIS). A small
+  [exchange of data](windows11/SUBSYSTEM-ENTRY.md#tested-handoff) worked without one. Several users, `fork` and signals are open.
 - Whether a privileged service can take over the role of the server for programs with an ordinary image type.

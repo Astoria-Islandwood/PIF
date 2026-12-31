@@ -64,3 +64,4 @@ $left = @(Get-Process | Where-Object { $_.Path -like "$work\*" })
 "$($cases.Count) copies, $($bad.Count) wrong, $($left.Count) processes left"
 if ($bad.Count -or $left.Count) { 'FAILED'; exit 1 }
 'PASSED'
+exit 0

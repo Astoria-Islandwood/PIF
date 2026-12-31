@@ -1,10 +1,10 @@
 # Registration and program start on Windows 11
 
-M2, steps 1 and 2. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+M2, steps 1 to 3. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
 through it? SUA on Windows 8 is the reference.
 
 "Static" means OBSERVED in the code of one build. "Tested" means that a program showed it on this build. Step 1 only read code. Step 2
-tested the [start of a program](#tested-start) and nothing else. **No setting of Windows was changed.**
+tested the [start of a program](#tested-start), and step 3 a [handoff through a server](#tested-handoff). **No setting of Windows was changed.**
 
 ## Result
 
@@ -18,7 +18,7 @@ tested the [start of a program](#tested-start) and nothing else. **No setting of
 Three things need separate proof for candidate A:
 
 - that a server under another name really registers: **open**,
-- that a program with subsystem 7 really runs: **shown for a tiny program**,
+- that a program with subsystem 7 really runs: **shown for a tiny program**, also with data passed through a [test server](#tested-handoff),
 - **that Windows passes such a program to the server.** This is open, and no general way was found. A registration alone does not give it.
 
 ## Files
@@ -153,6 +153,34 @@ protection works in a POSIX program is open. A program with its own entry point 
 **What the test does not show:** a real POSIX program with a C library, arguments, open files or a console, a start by a server for another user, `fork`, and other
 builds of Windows.
 
+### Tested handoff
+
+The test [`subsystem7-handoff`](../../../tests/native/subsystem7-handoff/README.md) divides the work as SUA does: a launcher, a server that starts the
+program, and the program with subsystem 7.
+
+```mermaid
+sequenceDiagram
+    participant W as Launcher (Windows program)
+    participant S as Test server
+    participant C as Program with subsystem 7
+    W->>S: start this program, with a new random message
+    S->>C: native call, with one pipe for input and one for output
+    S->>C: message
+    C-->>S: the same message, its subsystem and its process number
+    C-->>S: end, with an exit code from the message
+    S-->>W: message and exit code
+```
+
+**It works on this build (tested).** The message and the exit code reached the launcher in every round. The server also handled a missing program, one that
+wrote nothing, one that wrote too much and one that never ended. It noticed when another process kept the output open after a complete reply. No process was
+left. After each launch, the server returned to the number of handles that it had before the first one. The number does not show which handles they are.
+
+**For PIF:** the roles of `posix.exe`, `psxss.exe` and a program can exist on Windows 11 without a registration, as ordinary processes of one user. The
+Session Manager was not needed for this (tested only for this small exchange).
+
+**What it does not show:** a start by an unchanged Windows program, a registered subsystem, a server for several users, a terminal, `fork` or signals.
+The launcher is an intermediate step and not the goal.
+
 ## Ways to start a POSIX program
 
 No way is selected.
@@ -160,7 +188,7 @@ No way is selected.
 | Way | What Windows does | State | Limits |
 | --- | --- | --- | --- |
 | 1. `CreateProcess`, as in Windows 8 | Recognizes subsystem 7 | **Blocked** in `KernelBase.dll`, after the creation of the process | No setting was found in this function that adds a subsystem |
-| 2. Starter of PIF | A PIF program creates the process with a call below `CreateProcess` | **Works for a tiny program (tested)** | The call is undocumented for this use. The caller must name the starter |
+| 2. Starter of PIF | A PIF program creates the process with a call below `CreateProcess` | **Works for a tiny program, also through a server (tested)** | The call is undocumented for this use. The caller must name the starter |
 | 3. The registry value `Debugger` for a program name | `CreateProcess` starts the named program instead and passes the command. This comes **before** the check of the subsystem | Present (static). [Documented](https://learn.microsoft.com/visualstudio/debugger/debug-multiple-processes) for debugging | One entry for each program name, for the whole machine, by an administrator. It is made for debugging, and security software may watch it (INFERRED) |
 | 4. A file type of its own | Explorer starts PIF for files with a chosen extension | Documented, not studied here | Works for the shell, not for `CreateProcess` |
 | 5. Programs with subsystem 3 and a PIF runtime | Starts like every console program | Works by design | **Not a POSIX image and not the goal.** It can be an intermediate milestone |
@@ -184,28 +212,10 @@ only for names that are listed. A general way was not found. This says nothing a
 
 ## Proposed next step
 
-**M2, step 3: can a Windows program exchange data with a POSIX program through PIF?** This was proposed in the review of step 2. The owner
-approved it on 2026-12-31. It comes before `fork` and changes no setting of Windows.
+Three directions are open. The owner decides.
 
-```mermaid
-sequenceDiagram
-    participant W as Launcher (Windows program)
-    participant S as Test server
-    participant C as Program with subsystem 7
-    W->>S: start this program, with a fresh message
-    S->>C: native call, with one pipe for input and one for output
-    S->>C: message
-    C-->>S: the same message
-    C-->>S: end, with an exit code
-    S-->>W: message and exit code
-```
-
-It passes if the launcher gets the fresh message and the exit code, and if no handle or process is left. The roles are those of SUA: `posix.exe`
-is its launcher, and `psxss.exe` starts the programs. **The launcher and server of the test are an intermediate step.** They do not replace the start by an
-unchanged Windows program.
-
-Later, in this order or as the owner decides:
-
-1. `fork`, interruption and faults, from the [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone), with programs of subsystem 7.
-2. On a disposable Windows 11 machine: the registration of a server under another name, in the list `Optional`, and way 3. This changes
+1. **On this computer, without changing settings:** `fork`, interruption and faults, from the
+   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone), with programs of subsystem 7.
+2. **On this computer, by reading code:** how an unchanged Windows program could reach PIF. So far, only way 3 is known.
+3. **On a disposable Windows 11 machine:** the registration of a server under another name, in the list `Optional`, and way 3. This changes
    settings of Windows, so it needs the owner's approval.

@@ -89,6 +89,9 @@ static void by_native_call(const wchar_t *name, wchar_t *path)
     RtlInitUnicodeString(&dos_image, path);
     status = RtlCreateProcessParameters(&parameters, &dos_image, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
     if (status >= 0) {
+        /* No console, as with DETACHED_PROCESS. Without this, Windows opens a terminal for the console program. The first of
+           the reserved fields holds the console, and -1 stands for none (checked in the KernelBase.dll of build 26300). */
+        ((PRTL_USER_PROCESS_PARAMETERS)parameters)->Reserved2[0] = (PVOID)(LONG_PTR)-1;
         status = RtlCreateUserProcess(&image, 0, parameters, NULL, NULL, NULL, FALSE, NULL, NULL, &created);
         RtlDestroyProcessParameters(parameters);
     }

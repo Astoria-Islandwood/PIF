@@ -1,0 +1,19 @@
+posix.exe: Windows says subsystem 7. The program says subsystem 7, version 19.90, same process, same message, output closed
+posix: launcher returned the exit code of the program
+20 rounds with new messages of 1 to 951 bytes: 20 right
+missing.exe: not started, status 0xC0000034
+missing: launcher returned 1002
+silent.exe: Windows says subsystem 7, ended by itself, exit code 99, 0 bytes from the program, output closed
+silent: launcher returned 1003
+endless.exe: Windows says subsystem 7, stopped by the server, exit code 1000, 0 bytes from the program, output closed
+endless: launcher returned 1003
+wordy.exe: Windows says subsystem 7, ended by itself, exit code 98, 0 bytes from the program, output too long
+wordy: launcher returned 1005
+posix.exe: Windows says subsystem 7. The program says subsystem 7, version 19.90, same process, same message, output still open
+posix: launcher returned 1005
+posix.exe: Windows says subsystem 7. The program says subsystem 7, version 19.90, same process, same message, output closed
+posix: launcher returned the exit code of the program
+server: as many handles as before the first launch after 27 of 27 launches, 0 more at the end
+server: ended with 0
+54 processes created, 0 left besides the test
+done

@@ -55,6 +55,9 @@ It needs Visual Studio 2026 with the C++ tools and a Windows SDK. Administrator 
 
 The test changes no setting. It touches only processes that it created. They are in a job that ends with the test, and each has five seconds.
 
+The programs get no console. An earlier form did not say so in the native call. Windows then opened a terminal for `console`, which could show an error,
+because the program had already ended.
+
 ### Check of the test itself
 
 ```powershell

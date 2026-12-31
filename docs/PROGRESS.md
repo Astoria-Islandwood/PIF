@@ -51,10 +51,15 @@ How Windows can pass such a program to PIF is still open. The first review asked
 security cookie, and for four more programs. The second found that the test could pass with a program of the wrong version (M2-LAUNCH-01).
 All of this is corrected, and the review recommended acceptance.
 
+M2, step 3 is accepted by the owner on 2026-12-31. The test [`subsystem7-handoff`](../tests/native/subsystem7-handoff/README.md) passed on the host.
+**A Windows launcher, a test server and a program with subsystem 7 exchanged data and an exit code, without a registration.** The start by an
+unchanged Windows program is still open. The first review found two gaps in the test (M2-HANDOFF-01 and -02). Both are corrected, and the
+re-check closed them and recommended acceptance.
+
 ## Next tasks
 
-1. M2, [step 3](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step): a launcher, a test server and a POSIX program that exchange data.
-   The owner approved it on 2026-12-31. M2 asks how
+1. M2, step 4: a small test of `fork` with a program of subsystem 7, the first of three
+   [directions](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). The owner chose it on 2026-12-31. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
@@ -460,3 +465,22 @@ security cookies. The first guess at the cause, the required Windows version, wa
 
 **Lesson.** "No obstacle found" in code is not a test. When a new program type fails, first check whether an ordinary one with the same header fails too.
 Results of one-time copies belong in the test before the text relies on them. A test has to check its own inputs: the headers were printed, not compared.
+
+### 2026-12-31, seventeenth session: M2, step 3
+
+**Completed.** The owner accepted step 2. New: `tests/native/subsystem7-handoff/`, with the results in [SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#tested-handoff).
+The script `Test-LaunchRunner.ps1` of step 2 now ends with exit code 0 when it passes. No setting, runtime code, public header or decision was changed.
+
+**Tests.** The first complete run passed with values that were written down before it. The present form passed in PowerShell 7 and in Windows PowerShell 5.1. Twelve
+broken copies failed for the right reason. No process was left.
+
+**What went wrong.** Windows Terminal showed the owner an error, `0x800700e8`. One broken copy was a console program, started without a word about its console.
+Windows opened a terminal for each start, but the program had already ended. The test of step 2 did this once in each run. Both are corrected: during a run of
+both suites, no console or terminal was started by the tests.
+
+**Review.** Two findings, both corrected. M2-HANDOFF-01: the handles were first counted after the first launch, so a handle left open there was not noticed. They are
+now counted before it. M2-HANDOFF-02: the server took every failed read for a closed pipe. It now accepts only that one error, within a time limit.
+
+**Lessons.** Take a starting value before the first action, not after it, and measure what Windows itself adds. An error is a good end only if it is the expected one.
+A line about a failure needs enough detail to tell it from another one: "wrote nothing" was also true for a crash. A test on the owner's computer also
+has to be checked for what it shows on the screen.
