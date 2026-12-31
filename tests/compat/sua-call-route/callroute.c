@@ -175,17 +175,20 @@ static void prepare(void)
         pthread_key_create(&key, NULL) != 0 || sem_init(&semaphore, 0, 0) != 0) die("pthread");
 }
 
-/* Tells the observer that this point is reached, and waits for it. */
+/* Tells the observer that this point is reached, and waits for it, but not forever. */
 static void step(const char *name)
 {
     char file[40];
-    int fd;
+    int fd, i;
 
     sprintf(file, "ready-%s", name);
     fd = open(file, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (fd < 0 || close(fd) != 0) die(file);
     sprintf(file, "go-%s", name);
-    while (access(file, F_OK) != 0) usleep(20000);
+    for (i = 0; access(file, F_OK) != 0; i++) {
+        if (i == 1500) die(file);
+        usleep(20000);
+    }
 }
 
 int main(int argc, char **argv)

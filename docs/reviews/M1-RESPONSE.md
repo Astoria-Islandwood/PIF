@@ -101,3 +101,35 @@ All six were checked against the code and the logs and are correct.
 | M1-RUNTIME-01 | Low | The [study](../research/interix/RUNTIME.md#which-functions-go-where) names the runs behind its figures and gives totals over 5000 calls. It no longer says that each call caused a switch. | All logs were read again. In the seven passing runs, local cases reach at most 15 and server cases at least 5007. The first two runs alone reach 12. The empty function reaches 15 as well. |
 
 **Re-check.** Codex verified M1-ROUTE-03 and M1-RUNTIME-01, found no remaining blocker and recommended accepting step 3.
+
+## Step 4: first review
+
+2026-12-31. Author: Claude. Reviewed: the working tree over `7b4d275`. The owner passed on Codex's review as text. All five
+findings were checked against the files, the private listings and Microsoft's documentation, and all are correct. The corrected
+test then passed twice on the VM.
+
+| ID | Severity | Correction | Check and result |
+| --- | --- | --- | --- |
+| M1-LIFE-01 | High | Before each use, the [observer](../../tests/compat/sua-process-life/observe.ps1) compares the creation time and the full path on the handle it uses, and requires the expected parent. Only the handle for the one case that ends a process has the right to do so. All handles are closed. | Each job first refuses another pair with the same file name, a changed creation time, a wrong parent and a parent that is younger than its child. On the host, each removed check is noticed. On the VM, so are the checks of path and creation time. |
+| M1-LIFE-02 | High | Each case reports the signals sent and handled and how the child ended. These lines are compared. A `kill` that fails is not counted. | Host: `handled 0`, `sent 99` and a deleted line are refused. VM: a copy that sends nothing to itself fails with `sent 0 handled 0`. |
+| M1-LIFE-03 | Medium | Only 0 counts as "did not run". The [study](../research/interix/PROCESS-MODEL.md#signals) gives the totals and their runs, and calls the sequence static. The claim about most signals is removed. | The observer now also prints what NT says about the wait of the program's thread before and after the signals. In between, the state stays INFERRED. |
+| M1-LIFE-04 | Medium | The full `pid_t` is compared. New cases: a group leader that does not lead the session, with and without an orphaned group, Win32 exit codes 300 and `0x4099FF0F`, `exit(15)` seen from outside, and pending signals of the process and of the thread. The order rule names both sets. Labels in other rows were narrowed too. | The five new results inside programs were predicted from the code, and all were right in the first run. A copy with exchanged cases fails in exactly six lines. |
+| M1-LIFE-05 | Low | The [table](../research/interix/DEPENDENCIES.md#signals-exec-and-exit) names `QUEUE_USER_APC_FLAGS_SPECIAL_USER_APC` and gives the limits for special APCs only. | Compared with Microsoft's page. The alternative stays untested. |
+
+**Found while correcting.** A Win32 program that itself exits with `0x4099FF0F` looks to its parent like one that `SIGTERM` ended.
+
+## Step 4: second review
+
+2026-12-31. Codex ran the corrected job itself on the VM, where it passed, and recommended closing M1-LIFE-01, 02, 04 and 05. Two
+points stayed open.
+
+| ID | Severity | Correction | Check and result |
+| --- | --- | --- | --- |
+| M1-LIFE-06 | Medium | The two directories were removed 14 seconds after the listing that the review names. The shared [runner](../../tests/compat/lib/job.py) now retries its cleanup for up to 150 seconds, and a directory that stays is a problem of the job. | Host: with a program that runs in the directory for some seconds, the old runner leaves it and the new one removes it. With a limit that is too short, the job reports the directory. VM: three jobs that fail on purpose removed their directories after 61, 27 and 42 seconds. A listing afterwards found none, and no process. All four tests that use the runner passed. |
+| M1-LIFE-03 | Medium | The placeholders were filled in while the review ran: the totals are in the [study](../research/interix/PROCESS-MODEL.md#signals), the broken copies in the [test page](../../tests/compat/sua-process-life/README.md). The progress entry with 61 and 16 describes the earlier form of the test and now says so. | Searched for all placeholders: none left. The totals now cover seven runs, with Codex's run and the last one, which widened one range slightly. |
+
+**Found while correcting.** `callroute`, the program of step 3, waited for its observer without a limit. After a failure it would
+have kept its directory in use for ever. It now gives up after about 30 seconds.
+
+**Re-check.** Codex verified M1-LIFE-06 from the saved VM results, calculated the ranges of M1-LIFE-03 again from all seven runs,
+found no remaining blocker and recommended accepting step 4. The VM runs with the new runner are Claude's.

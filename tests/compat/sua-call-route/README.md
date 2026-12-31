@@ -5,7 +5,8 @@ reference, not a proposal for PIF and not a test of POSIX conformance. The
 [study](../../../docs/research/interix/RUNTIME.md) explains the results.
 
 **State:** passed on the reference VM on 2026-12-30, twice in its present form, with the same routes on x64 and x86. Five runs of
-earlier versions gave the same routes.
+earlier versions gave the same routes. On 2026-12-31 the program got a time limit for its wait for the observer. It passed once
+more with the same routes.
 
 ## How it works
 
@@ -50,7 +51,7 @@ was not studied.
    NTFS volume.
 3. Only `JOB PASSED` and exit code 0 are a pass.
 
-Nine broken copies failed as they should:
+Nine broken copies failed as they should. A tenth, whose observer gives up, was used to check that the job still removes its directory.
 
 - `getpid` replaced by nothing, and `time` replaced by a request.
 - In `expected-routes.txt`: one line missing, one name repeated, and `unclear` as a route.

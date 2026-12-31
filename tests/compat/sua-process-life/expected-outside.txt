@@ -1,0 +1,22 @@
+DELIVER computing: hidden thread ran at least 100 times
+DELIVER waiting-in-NT: hidden thread ran at least 100 times
+DELIVER waiting-in-the-server: hidden thread did not run
+DELIVER sending-to-itself: hidden thread did not run
+IMAGE exec-then-exit-7: NT exit code 0, then a new NT process made by the program itself, NT exit code 7
+IMAGE SIGTERM: NT exit code 15
+IMAGE SIGKILL: NT exit code 9
+IMAGE fault: NT exit code 11
+IMAGE ended-from-outside: NT exit code 77
+IMAGE win32-SIGTERM: Win32 process made by psxss, NT exit code 0x4099FF0F
+IMAGE exit-15: NT exit code 15
+OBS DELIVER computing sent 100 handled 100 ended by signal 9
+OBS DELIVER waiting-in-NT sent 100 handled 100 ended by signal 9
+OBS DELIVER waiting-in-the-server sent 100 handled 100 ended by signal 9
+OBS DELIVER sending-to-itself sent 100 handled 100 ended by signal 9
+OBS IMAGE exec-then-exit-7 exit 7
+OBS IMAGE SIGTERM signal 15
+OBS IMAGE SIGKILL signal 9
+OBS IMAGE fault signal 11 with core
+OBS IMAGE ended-from-outside signal 9
+OBS IMAGE win32-SIGTERM signal 15
+OBS IMAGE exit-15 exit 15

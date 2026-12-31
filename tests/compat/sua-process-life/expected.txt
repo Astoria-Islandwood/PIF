@@ -1,0 +1,66 @@
+OBS SIGNAL to-itself-handled-before-kill-returns yes
+OBS SIGNAL blocked-in-its-own-handler yes
+OBS SIGNAL blocked-in-its-own-handler-with-SA_RESETHAND no
+OBS SIGNAL default-after-SA_RESETHAND yes
+OBS SIGNAL handler-runs-for-3-blocked-signals result 1
+OBS SIGNAL order-of-14,1,16,15-after-unblocking 16,15,14,1
+OBS SIGNAL order-of-16-to-the-thread-and-14-to-the-process 14,16
+OBS SIGNAL read-interrupted error 4
+OBS SIGNAL read-interrupted-with-SA_RESTART result 1
+OBS SIGNAL write-to-address-0 result 11
+OBS SIGNAL division-by-0 result 8
+OBS SIGNAL kill-with-32 result 0
+OBS SIGNAL kill-with-33 error 22
+OBS SIGNAL default-action-while-computing signal 15
+OBS SIGNAL default-action-after-a-fault signal 11 with core
+OBS EXEC same-process-ID yes
+OBS EXEC caught-signal-is-default yes
+OBS EXEC ignored-signal-is-ignored yes
+OBS EXEC blocked-signal-is-blocked yes
+OBS EXEC pending-signal-is-pending yes
+OBS EXEC alarm-is-kept yes
+OBS EXEC offset-of-inherited-descriptor result 10
+OBS EXEC descriptor-with-FD_CLOEXEC error 9
+OBS EXEC script-gives-its-path-to-the-interpreter exit 9
+OBS EXEC text-without-interpreter-100+errno exit 108
+OBS EXEC file-without-execute-permission-100+errno exit 113
+OBS EXEC missing-file-100+errno exit 102
+OBS EXEC win32-program-exit-7 exit 7
+OBS EXEC win32-program-exit-263 exit 7
+OBS EXEC win32-program-exit-300 exit 44
+OBS EXEC win32-program-exit-0x4099FF0F signal 15
+OBS EXIT _exit-263 exit 7
+OBS EXIT exit-5-in-another-thread exit 5
+OBS EXIT kill-0-before-wait result 0
+OBS EXIT kill-0-after-wait error 3
+OBS EXIT SIGCHLD-ignored-wait-after-the-end error 10
+OBS EXIT SIGCHLD-ignored-wait-before-the-end process ID
+OBS EXIT wait-for-SIGSTOP stopped by 23
+OBS EXIT stop-is-reported-again result 0
+OBS EXIT SIGTERM-while-stopped result 0
+OBS EXIT after-SIGCONT signal 15
+OBS EXIT wait-with-option-4 error 22
+OBS EXIT parent-ID-of-an-orphan result 1
+OBS EXIT SIGKILL-to-a-vfork-child signal 9
+OBS SESSION setsid-returns-the-process-ID yes
+OBS SESSION group-ID-after-setsid process ID
+OBS SESSION setsid-again error 1
+OBS SESSION setpgid-of-the-session-leader error 1
+OBS SESSION open-dev-tty-without-terminal error 6
+OBS SESSION setpgid-of-a-child-after-exec error 13
+OBS SESSION setpgid-of-a-child-in-another-session error 1
+OBS SESSION setpgid-into-another-session error 1
+OBS SESSION stopped-orphaned-group-gets 25,1
+OBS SESSION SIGTSTP-default-in-orphaned-group exit 50
+OBS SESSION SIGTSTP-handler-runs-in-other-member exit 1
+OBS SESSION SIGTSTP-handler-runs-in-session-leader exit 0
+OBS SESSION SIGTSTP-handler-runs-in-orphaned-group-leader exit 0
+OBS SESSION SIGTSTP-handler-runs-in-other-group-leader exit 1
+OBS TERMINAL first-terminal-opened-gets-this-foreground-group process ID of the leader
+OBS TERMINAL dev-tty-opens yes
+OBS TERMINAL signals-after-control-C 2
+OBS TERMINAL background-read stopped by 26
+OBS TERMINAL tcsetpgrp result 0
+OBS TERMINAL foreground-group-is-the-reader yes
+OBS TERMINAL read-after-moving-to-foreground result 1
+OBS TERMINAL signals-after-the-session-leader-ends 1

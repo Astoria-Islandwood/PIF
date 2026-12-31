@@ -1,7 +1,8 @@
 # Dependencies of SUA on the system below it
 
 M1 study, in progress. It covers the [kernel driver](#kernel-driver-psxdrvsys), and the native calls behind
-[messages and process creation](#messages-and-process-creation). Other services follow.
+[messages and process creation](#messages-and-process-creation) and [signals, `exec` and exit](#signals-exec-and-exit). Other
+services follow.
 
 ## Kernel driver `psxdrv.sys`
 
@@ -196,3 +197,17 @@ same as an equivalent for a subsystem, so the last column names what remains ope
 Classic LPC calls still work on Windows 8 because the kernel provides them on top of ALPC. Microsoft's debugger
 documentation [says the same](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/-lpc), and the ports of SUA
 have the type `ALPC Port` (tested).
+
+## Signals, `exec` and exit
+
+The same rules as above apply. The calls come from the code (static), and the documentation was searched on 2026-12-31. None of
+the alternatives was tested.
+
+| Need | Native call in SUA | Documented interface for applications | Open for PIF |
+| --- | --- | --- | --- |
+| Interrupt a thread that computes | `NtSuspendThread`, `NtQueueApcThread` to the hidden thread, `NtGetContextThread`, `NtSetContextThread`, `NtResumeThread` | [`SuspendThread`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-suspendthread) and [`SetThreadContext`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadcontext), the first designed for debuggers. From Windows 11 on, [`QueueUserAPC2`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-queueuserapc2) with the flag `QUEUE_USER_APC_FLAGS_SPECIAL_USER_APC` (a special APC) interrupts running user code | Locks that the interrupted code holds. Special APCs do not work under WOW64, and a thread cannot block them. Control-flow protection |
+| End a wait in NT | `NtAlertThread`, for alertable waits | [`CancelSynchronousIo`](https://learn.microsoft.com/windows/win32/api/ioapiset/nf-ioapiset-cancelsynchronousio) for file and device operations. [`QueueUserAPC`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-queueuserapc) for alertable waits. A special APC interrupts these too | Races: the wait can end just before it is interrupted. During a system call or a wait that is not alertable, a special APC is delayed until that ends |
+| Return from a handler | `NtContinue` | [`SetThreadContext`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadcontext), but only for a suspended thread | Not looked up further |
+| `exec` | `RtlCreateUserProcess`, suspended, for an image with subsystem 7 | [`CreateProcess`](https://learn.microsoft.com/windows/win32/procthread/creating-processes) for Windows programs | Q9 decides whether Windows 11 can start an image with subsystem 7 |
+| Exit code | `NtTerminateProcess` | [`GetExitCodeProcess`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-getexitcodeprocess) to read it | The code cannot tell an exit status from a signal, so a separate record is needed |
+| Stop and continue a Win32 process | `NtSuspendProcess`, `NtResumeProcess` | Not looked up | Everything |

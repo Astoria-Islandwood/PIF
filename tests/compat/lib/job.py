@@ -1,12 +1,14 @@
 """Packs a compatibility test into one PowerShell 3.0 script for the reference VM.
 
 The script unpacks the files into a new directory below %TEMP%, starts run.sh there, prints its result and removes the
-directory. It ends with exit code 0 only if the last line of the result is "finished failures=0" and $problems is empty.
+directory, also after a failure. It ends with exit code 0 only if the last line of the result is "finished failures=0" and
+$problems is empty.
 """
 import base64
 import pathlib
 
 LIBRARY = pathlib.Path(__file__).parent
+CLEANUP = 150  # seconds to try to remove the directory; longer than any program of the tests can wait
 
 
 def write(output, directory, files, before='', meanwhile='', after='', seconds=120):
@@ -31,9 +33,16 @@ MEANWHILE }
 if ($text -notmatch '(?m)^finished failures=0\s*\z') { $problems+='the test did not finish with failures=0' }
 AFTER
 } catch { $problems+="$_" }
-finally { Start-Sleep -Milliseconds 700; Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue; "removed=$(-not (Test-Path $d))" }
+finally { # after a failure, programs of the test can still run in the directory until their own time limits end them
+  $c=[Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 700
+  while ($true) {
+    Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $d) -or $c.Elapsed.TotalSeconds -gt CLEANUP) { break }; Start-Sleep -Seconds 1
+  }
+  "removed=$(-not (Test-Path -LiteralPath $d)) after $([int]$c.Elapsed.TotalSeconds) s"; if (Test-Path -LiteralPath $d) { $problems+="could not remove $d" }
+}
 $problems | % { "PROBLEM $_" }
 if ($problems) { 'JOB FAILED'; exit 1 }
 'JOB PASSED'
-'''.replace('SECONDS', str(seconds)).replace('MEANWHILE', meanwhile).replace('AFTER', after)
+'''.replace('SECONDS', str(seconds)).replace('CLEANUP', str(CLEANUP)).replace('MEANWHILE', meanwhile).replace('AFTER', after)
     pathlib.Path(output).write_text(s, encoding='utf-8')

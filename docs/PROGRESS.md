@@ -26,14 +26,18 @@ reported three more, which are corrected. Its third review found no open points 
 M1, step 3 is written: [RUNTIME.md](research/interix/RUNTIME.md) shows for each of the 467 exported functions whether it runs in the
 program, asks the server, or both. Programs of the optional SVR-5 utilities name `psxdllsvr.dll` (Q2). Codex reviewed it twice,
 and all eight findings are [corrected](reviews/M1-RESPONSE.md#step-3-first-review). Its re-check found no open points and recommended
-accepting step 3. **The owner then approved the commit and paused the work before step 4.**
+accepting step 3. The owner approved the commit, and started step 4 on 2026-12-30.
+
+M1, step 4 is written: [PROCESS-MODEL.md](research/interix/PROCESS-MODEL.md#signals) now covers signals, `exec`, exit and sessions.
+The server keeps all of their state. A program that waits in the server gets a signal with the reply. For any other thread, the
+server uses the hidden signal thread, except for `SIGKILL`. All six findings of the Codex reviews are
+[corrected](reviews/M1-RESPONSE.md#step-4-first-review). Its re-check found no open points and recommended accepting step 4.
+**The owner approved the commit on 2026-12-31. M1 is paused before its last step.**
 
 ## Next tasks
 
-1. M1, step 4, only after the owner's go-ahead: signals, `exec`, exit and sessions, for `PROCESS-MODEL.md`. Leads, not yet studied: the server queues APCs
-   to a hidden signal thread, and that thread changes the context of the interrupted one.
-2. M1, last step: the rest of `DEPENDENCIES.md` and `M1-REPORT.md`.
-3. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
+1. M1, last step, only after the owner's go-ahead: the rest of `DEPENDENCIES.md` and `M1-REPORT.md`.
+2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
    installed with Visual Studio 2026, which the text of ADR-001 does not say yet. The data model (Q10) must be settled before M3
    fixes any public type. M1 does not depend on it.
 
@@ -321,3 +325,55 @@ New: `RUNTIME.md`, `tests/compat/sua-call-route/`. No runtime code, public heade
 - The observer on the host, with made-up data, in PowerShell 5.1 and 7: 47 checks passed.
 
 **Lesson.** A test must not accept its own error value as an expected result. A published limit must name the runs it comes from.
+
+### 2026-12-31, ninth session: M1 step 4
+
+**Completed.** Signals, `exec`, exit, sessions and terminals read at both ends in the code and tested. New:
+`tests/compat/sua-process-life/`, four sections in `PROCESS-MODEL.md`, one in `DEPENDENCIES.md`. No runtime code, public header or
+decision was changed.
+
+**Tests run**
+
+- `sua-process-life`: the form of that session passed twice on the VM, with 61 observations inside programs and 16 lines from outside,
+  on x64 and x86. Four broken copies: exit code 1. The next session replaced this form.
+- The comparison functions of the observer, with damaged lists, on the host.
+
+**What went wrong**
+
+- Four predictions from the code were wrong. The test's [page](../tests/compat/sua-process-life/README.md#predictions-that-were-wrong)
+  lists them with the reasons.
+- The observer told two threads apart by their start time, which can be equal. The program now reports its thread ID.
+- `ping.exe` was not found, because SUA is case-sensitive and the file is `PING.EXE`. That job left one test file on the VM, which was removed.
+
+**Lesson.** If a measurement changes between two runs, check the measurement before changing the expected value.
+
+### 2026-12-31, tenth session: first review of M1 step 4
+
+**Completed.** Five findings from Codex corrected in `sua-process-life`, `PROCESS-MODEL.md` and `DEPENDENCIES.md`. See
+[M1-RESPONSE.md](reviews/M1-RESPONSE.md#step-4-first-review). No runtime code, public header or decision was changed.
+
+**Tests run**
+
+- `sua-process-life`: the present form passed twice on the VM, with 66 observations inside programs and 22 lines from outside, on x64
+  and x86. Eight broken copies: exit code 1.
+- The identity checks and the comparison on the host, in PowerShell 5.1 and 7, also with each identity check removed.
+
+**What went wrong**
+
+- The observer could have ended a strange process with the same file name as the test process.
+- The number of handled signals was printed but not compared.
+- Some results were called tested although the test covered only a part of the statement.
+
+**Lesson.** Before a test ends a process, it must prove that the process is its own. A printed number is not a check.
+
+### 2026-12-31, eleventh session: second review of M1 step 4
+
+**Completed.** The shared test runner cleans up after failed jobs, and `callroute` no longer waits without a limit. See
+[M1-RESPONSE.md](reviews/M1-RESPONSE.md#step-4-second-review). No runtime code, public header or decision was changed.
+
+**Tests run on the VM**
+
+- `sua-process-life`, `sua-call-route`, `sua-fork` and `sua-open-file-state` with the new runner: all passed.
+- Three jobs that fail on purpose: exit code 1, and each removed its own directory.
+
+**Lesson.** Cleanup has to be tested with a job that fails, not only with one that passes. Hand over a text for review only when it is finished.
