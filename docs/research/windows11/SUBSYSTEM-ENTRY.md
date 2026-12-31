@@ -1,0 +1,146 @@
+# Registration and program start on Windows 11
+
+M2, step 1. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+through it? SUA on Windows 8 is the reference.
+
+**This step only read code. Nothing was started, and no setting was changed.** "Static" means OBSERVED in the code of one build.
+Every conclusion for PIF is INFERRED until a test confirms it.
+
+## Result
+
+1. **Registration: unproven.** The check that drops `Posix` does not match other names, so a server named `PIF`, for example, could get
+   past it (INFERRED). The code behind it still contains the steps to start and register a server. **No server was registered in a test.**
+2. **Program start: closed in `CreateProcess`, open below it as far as the code was read.** The kernel copies the subsystem
+   number of a program and does not refuse 7. `CreateProcess` refuses the program afterwards.
+3. **Registration does not repair the start.** In Windows 11, `CreateProcess` does not ask the Session Manager. These are two
+   separate problems.
+
+Three things need separate proof for candidate A:
+
+- that a server under another name really registers,
+- that a program with subsystem 7 really runs,
+- **that Windows passes such a program to the server.** For this, no general way was found. A registration alone does not give it.
+
+## Files
+
+Host: Windows 11, build 26300, x64. All four files have the fixed version 10.0.26100.10248. Only 64-bit files were read, and only the
+functions on the paths below.
+
+| File | SHA-256 |
+| --- | --- |
+| `smss.exe` | `5c1ef0d648e7c8dba05c261f3e45727938712b23afa2b830a3ed51be36ca6e36` |
+| `KernelBase.dll` | `fdc5194a65b53456e86d50a1d287f2f3687ba3ccda787bd6d4344cf5c479a1e5` |
+| `ntdll.dll` | `7506e16aad8457c41b51983d98eb7fedf58b3f9a0cf006bc4702d83637adf0e6` |
+| `ntoskrnl.exe` | `179155e59720732fe7f6fe7ca7e2d2d96c5c0eee57dc545218b6de2401e65f25` |
+
+## Registration
+
+This is the path as the code describes it. It was not run.
+
+```mermaid
+flowchart TD
+    R["Entry under Session Manager\SubSystems"] --> N{"Name is exactly Posix?"}
+    N -- yes --> X["Dropped"]
+    N -- no --> L{"In which list?"}
+    L -- Required --> Q["Started in every session,<br/>before the session's first command"]
+    L -- Optional --> O["Waits for message 4<br/>from an administrator or SYSTEM"]
+    O --> S["Started for the session of the caller"]
+    Q --> C["Server connects and names<br/>its port and its image type"]
+    S --> C
+    C --> T{"Type already present<br/>in this session?"}
+    T -- yes --> F["Refused"]
+    T -- no --> G["Registered"]
+```
+
+| Property | Windows 11 | Compared with Windows 8 |
+| --- | --- | --- |
+| Name | Only `Posix`, in this exact spelling, is dropped | Windows 8 has special rules for `Posix` and `Os2`. Both rules are gone |
+| `Required` | The Session Manager starts one server **for each session** and waits until it registers or ends | For `Posix`, Windows 8 asked the first Session Manager to start it, and `PosixSingleInstance` could limit it to one |
+| `Required`, session 0 | The Session Manager marks the server as a **critical process**. Windows stops if such a process ends | The Session Manager does not mark subsystem servers |
+| `Required`, failed start | The start of the session fails. If an initial session fails before its core processes run, **the Session Manager stops Windows** | Not compared |
+| `Optional` | Started by message 4, for the session of the caller. **Not marked as critical** | Present |
+| Who can send message 4 | The port of the Session Manager admits only Administrators and SYSTEM | The same. So a program of an ordinary user could not start the server on demand (INFERRED) |
+| Who can register | A process that the Session Manager started itself. It is recognized by its process number | The same rule |
+| Image type | Any number except 0. **7 is not treated differently** | Also no rule for 7 |
+| Second server of the same type | Refused in the same session | The same on the ordinary path |
+| Kind of image | A server with subsystem 1 (native) starts directly. One with subsystem 2, like `psxss.exe`, first has to be admitted by the Windows subsystem of the session. So the entry `Windows` must start before it | The same two cases |
+
+All rows are static. The name filter, the flags, message 4, the recognition by process number and the type were checked in the
+assembly code.
+
+**`Optional` is the safer list for any test.** An error in `Required` could leave a machine that does not start.
+
+What registration gives: the Session Manager knows the server and its port. In the top level of `System32`, only `ntdll.dll`,
+`smss.exe`, `csrsrv.dll`, `lsm.dll` and `container.dll` contain the names of the calls to the Session Manager. **`KernelBase.dll` and
+`kernel32.dll` do not.**
+
+## Start of a program
+
+Marking a program as POSIX needs no private SDK. The public Windows SDK defines `IMAGE_SUBSYSTEM_POSIX_CUI` as 7, and the linker of
+Visual Studio 2026 on the host lists `/SUBSYSTEM:POSIX` (OBSERVED, not used yet). The mark does not decide what Windows does with the program.
+
+```mermaid
+sequenceDiagram
+    participant P as Caller
+    participant B as KernelBase.dll
+    participant K as Kernel
+    P->>B: CreateProcess("program", subsystem 7)
+    B->>K: create process and thread, suspended
+    K->>K: read the header, copy subsystem 7
+    K-->>B: success, with "subsystem 7"
+    Note over B: Windows 8 starts posix.exe here
+    B->>K: end the new process
+    B-->>P: failure, error 129
+```
+
+| Part | Finding | Evidence |
+| --- | --- | --- |
+| Check of the program header | Machine, sizes and alignment are checked. The subsystem number is copied without a comparison | Static, assembly code |
+| Creation of the process | The function that allocates the process does not read the number. The kernel reports it to the caller | Static, assembly code |
+| The only comparison found | If the caller asks for it, standard handles are copied only for a program with a given subsystem number | Static, assembly code |
+| Process information | The number is stored in the process environment block | Static, assembly code |
+| Start-up code in `ntdll.dll` | It loads `kernel32.dll` only for subsystems 2 and 3. The first thread can start without `kernel32.dll` | Static. The condition was checked in the assembly code |
+| `CreateProcess` | **The refusal comes after the kernel has created the process.** Everything except 2 and 3 leads to error 129, and the new process is ended | Static, assembly code |
+
+INFERRED: a call below `CreateProcess` could start a program with subsystem 7 on this build. SUA did the same: its server used
+`RtlCreateUserProcess`, and only the start from Windows went through `CreateProcess`. **This is the first thing to test.**
+
+Not read: code signing checks, the graphics part of the kernel, drivers of other vendors, and the 32-bit `CreateProcess`. Each could still
+refuse such a program.
+
+## Ways to start a POSIX program
+
+No way is selected.
+
+| Way | What Windows does | State | Limits |
+| --- | --- | --- | --- |
+| 1. `CreateProcess`, as in Windows 8 | Recognizes subsystem 7 | **Blocked** in `KernelBase.dll`, after the creation of the process | No setting was found in this function that adds a subsystem |
+| 2. Starter of PIF | A PIF program creates the process with a call below `CreateProcess` | No obstacle found (static) | The call is undocumented for this use. The caller must name the starter |
+| 3. The registry value `Debugger` for a program name | `CreateProcess` starts the named program instead and passes the command. This comes **before** the check of the subsystem | Present (static). [Documented](https://learn.microsoft.com/visualstudio/debugger/debug-multiple-processes) for debugging | One entry for each program name, for the whole machine, by an administrator. It is made for debugging, and security software may watch it (INFERRED) |
+| 4. A file type of its own | Explorer starts PIF for files with a chosen extension | Documented, not studied here | Works for the shell, not for `CreateProcess` |
+| 5. Programs with subsystem 3 and a PIF runtime | Starts like every console program | Works by design | **Not a POSIX image and not the goal.** It can be an intermediate milestone |
+
+Changing `KernelBase.dll`, on disk or in memory, is not on the list. The project does not modify Windows files or disable protections.
+
+**What this means for the goal.** Of the five ways, only way 3 lets an unchanged `CreateProcess` start PIF for a program with subsystem 7, and
+only for names that are listed. A general way was not found. This says nothing about places that were not read.
+
+## Open points
+
+- Whether a program with subsystem 7 really starts below `CreateProcess`. It needs a small test that changes nothing on the host.
+- Whether way 3 really works for a program with subsystem 7. A test changes the registry, so it needs the owner's approval.
+- Whether a server under another name really starts and registers. A test changes the Session Manager's configuration, so it needs a
+  disposable Windows 11 machine and the owner's approval.
+- In which session a server from `Optional` runs, and with which rights.
+- Whether a server that is an ordinary Windows service can do the same work without registration.
+- Other builds of Windows 11.
+
+## Proposed next step
+
+M2, step 2: small programs on the host, with time limits, that touch only processes that they started and change no setting.
+
+1. Build a tiny program with subsystem 7 that uses only `ntdll.dll` and ends with a known exit code.
+2. Start it with `CreateProcess`. Expected: error 129.
+3. Start it below `CreateProcess`. Expected: the exit code. **A failure here would be a serious obstacle for candidate A.** A success would
+   show only that such a program can run on this build. It would prove neither registration nor the start from ordinary Windows programs.
+4. Then the tests from the [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone): passing handles first, then `fork`, interruption and faults.

@@ -10,7 +10,7 @@
 | Q6 | Do generated executables carry PE subsystem value 7? | ANSWERED: yes, x86 and x64 | None |
 | Q7 | Does SUA behave as POSIX requires for the M0.4 calls? | PARTLY: the seven error cases agree with POSIX.1-2024 in the [review's comparison](codex/EVIDENCE-MATRIX.md#posix-comparison-for-q7) | Test `umask`, descriptor sharing, interruption and concurrency |
 | Q8 | Are LPC and shared memory still the transport in SUA? | ANSWERED for this build: yes for programs, on top of ALPC in the kernel. The session managers call ALPC directly. See [PROCESS-MODEL.md](interix/PROCESS-MODEL.md) | Review |
-| Q9 | Does Windows 11 keep any usable path for a third environment subsystem? | UNKNOWN. The original way is [closed in the code](interix/DEPENDENCIES.md#windows-11-compared-with-windows-8) of build 26300: the Session Manager drops the entry `Posix`, and `CreateProcess` has no case for subsystem 7. See below | M2 |
+| Q9 | Does Windows 11 keep any usable path for a third environment subsystem? | UNKNOWN. The original way is [closed in the code](interix/DEPENDENCIES.md#windows-11-compared-with-windows-8) of build 26300: the Session Manager drops the entry `Posix`, and `CreateProcess` has no case for subsystem 7. Another name is not dropped, but a registration is unproven. The kernel does not refuse subsystem 7 in the parts that were read. The [M2 study](windows11/SUBSYSTEM-ENTRY.md) has the details. See below | M2: test the start below `CreateProcess` |
 | Q10 | Should the PIF SDK offer LP64 on x64, and how, given that MSVC has no such mode? | PROPOSED in [ADR-001](../decisions/ADR-001-DATA-MODEL.md); reviewed, needs its tests and an owner decision | Before M8, and before any public type is fixed in M3 |
 | Q11 | Is `Posix` in `Required` the installer's default or a later change? | ANSWERED for this build: the SUA component manifest appends it | None |
 | Q12 | Is `fork()` built on `RtlCloneUserProcess`? | ANSWERED for this build: yes, between two requests to the server. See [PROCESS-MODEL.md](interix/PROCESS-MODEL.md#fork) | Review. M2: whether the call is usable on Windows 11 |
@@ -29,10 +29,11 @@ OBSERVED on the Windows 11 host, build 26300:
 Surviving configuration values and exports are not evidence that the subsystem mechanism still works. None
 of these functions was called.
 
-Open parts of Q9 for M2, all UNKNOWN:
+Open parts of Q9 for M2. The first two were [read in the code](windows11/SUBSYSTEM-ENTRY.md) on 2026-12-31, and no obstacle was found. Until a
+test, all four stay UNKNOWN:
 
 - Whether an entry with another name is still started, and with which limits.
+- Whether the kernel of Windows 11 still creates a process from an image with subsystem 7, if `CreateProcess` is not used.
 - Whether a server that the Session Manager did not start can serve programs without a registration. In Windows 8, the registered
   port did no work after the registration, so programs may not need it (HYPOTHESIS).
-- Whether the kernel of Windows 11 still creates a process from an image with subsystem 7, if `CreateProcess` is not used.
 - Whether a privileged service can take over the role of the server for programs with an ordinary image type.

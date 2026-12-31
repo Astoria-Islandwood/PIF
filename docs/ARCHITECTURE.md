@@ -104,7 +104,8 @@ sequenceDiagram
 
 **The final goal is A.** M2 asks by which way Windows 11 can reach it, not whether PIF wants it. B and C can be intermediate
 milestones. No design has been selected yet. What M1 found for each of them is in the
-[M1 report](milestones/M1-REPORT.md#what-m1-means-for-the-candidates).
+[M1 report](milestones/M1-REPORT.md#what-m1-means-for-the-candidates). The first study of M2 covers
+[registration and program start on Windows 11](research/windows11/SUBSYSTEM-ENTRY.md).
 
 - **A.** Original NT environment-subsystem integration
 - **B.** User-mode compatibility runtime on NT and Windows APIs

@@ -15,6 +15,7 @@ See [progress](docs/PROGRESS.md) and the [M0 report](docs/milestones/M0-REPORT.m
 | [Vision](docs/VISION.md) | Purpose, scope and priorities |
 | [Roadmap](docs/ROADMAP.md) | Milestones M0 to M14 |
 | [Architecture](docs/ARCHITECTURE.md) | What is known about the original, and the candidates for PIF |
+| [Windows 11 study](docs/research/windows11/SUBSYSTEM-ENTRY.md) | How Windows 11 registers subsystems and starts programs |
 | [Environment](docs/ENVIRONMENT.md) | Verified host and reference environment |
 | [Decisions](docs/DECISIONS.md) | Decision log |
 | [Data model proposal](docs/decisions/ADR-001-DATA-MODEL.md) | ADR-001, not yet accepted |

@@ -41,9 +41,15 @@ recommended accepting M1. The step covers the [M1 report](milestones/M1-REPORT.m
 with the test [`sua-launch`](../tests/compat/sua-launch/README.md). **The code of Windows 11 build 26300 drops a subsystem named `Posix`,
 and its `CreateProcess` has no case for POSIX programs.** This was read, not tested, and matters for candidate A.
 
+M2, step 1 is written: [registration and program start on Windows 11](research/windows11/SUBSYSTEM-ENTRY.md). It read code only.
+**A server under a name other than `Posix` could get past the name check, but its registration is unproven. The start of programs is
+closed in `CreateProcess`, but not in the parts of the kernel that were read.** Registration does not repair the start. The first
+review asked for softer wording on registration, which is done. The owner accepted the step on 2026-12-31.
+
 ## Next tasks
 
-1. M2, step 1: read the Windows 11 code for registration and program start. M2 asks how Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
+1. M2, step 2: test whether a program with subsystem 7 starts below `CreateProcess`. M2 asks how
+   Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
    installed with Visual Studio 2026, which the text of ADR-001 does not say yet. The data model (Q10) must be settled before M3
@@ -423,3 +429,14 @@ running process.
 
 **Completed.** Codex closed the five findings of the last step and recommended accepting M1. Its note on the version number of `smss.exe` is
 [corrected](reviews/M1-RESPONSE.md#last-step-re-check). The owner accepted M1. Only documents changed, so no VM test was run again.
+
+### 2026-12-31, fifteenth session: M2, step 1
+
+**Completed.** The study [SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md). Private copies of `ntdll.dll` and `ntoskrnl.exe` of the host were read,
+with names from Microsoft's symbol server. The ROADMAP now has a direction for M2. Nothing was started and no setting was changed. No runtime code, public
+header or decision was changed.
+
+**What went wrong.** The first draft called `psxss.exe` a native program. Its header says subsystem 2. The draft also said that the kernel never compares the
+subsystem number. It does so once, for standard handles. The review found that the text stated the registration as a fact, although only code was read.
+
+**Lesson.** Check each statement about the original against its file, also when it seems obvious.

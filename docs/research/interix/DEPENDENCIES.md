@@ -304,9 +304,9 @@ file `en-US\smss.exe.mui` beside it carries that number. A copy of `smss.exe` wi
 | Subject | Windows 8 | Windows 11 host | Evidence |
 | --- | --- | --- | --- |
 | Entry `Posix` in the registry | Starts the server | **Read and thrown away.** The Session Manager compares the stored name of each entry with `Posix` and drops an exact match, whether it is in `Required` or in `Optional`. Upper and lower case count | Static, checked in the assembly code |
-| Entries with other names | Kept | Kept at this point. What happens to them later was not followed | Static |
+| Entries with other names | Kept | Not dropped. The code contains the steps to start and register them, but no test has shown it. See the [M2 study](../windows11/SUBSYSTEM-ENTRY.md#registration) | Static |
 | `PosixSingleInstance` | Read | The name does not appear | Static |
-| Registration of an image type, message number 4 | Present | Code for both is still present. It was not compared in full | Static |
+| Registration of an image type, message number 4 | Present | Present. The [M2 study](../windows11/SUBSYSTEM-ENTRY.md#registration) gives the conditions | Static |
 | `CreateProcess` with subsystem 7 | Starts `posix.exe` | **No such case.** An image that reaches the check with a subsystem other than 2 or 3 leads to error 129. An earlier failure could give another result | Static, checked in the assembly code |
 | Registry | `Posix` in both lists | `Required` is `Debug, Windows`, `Optional` is empty | OBSERVED |
 
