@@ -1,0 +1,41 @@
+program: Windows says subsystem 7. The program says subsystem 7, version 19.90, and has a second thread: yes
+
+1. a wait without an interruption
+the wait returned 0x0, handlers: 0, registers: same
+
+2. an alertable wait, interrupted as in SUA
+the handler ran once on the waiting thread, with the right number: yes
+registers after the wait: same
+the wait returned 0x4
+the registers that were saved before the alert already hold this value: yes
+50 of 50 more right, 50 with the same result of the wait
+next wait: normal, returned 0x0, handler: none, registers: same
+
+3. a wait that is not alertable, interrupted as in SUA
+handler during the wait: no, the thread still waits: yes
+handler before the program goes on: right, the wait returned 0x4, the event was taken: yes, registers: same
+next wait: ended at once, returned 0x101, handler: none, registers: same
+
+4. an alertable wait, the event and the interruption together, as in SUA
+handler before the program goes on: right, the wait returned 0x4, the event was taken: no, registers: same
+next wait: normal, returned 0x0, handler: none, registers: same
+
+2. an alertable wait, interrupted directly
+the handler ran once on the waiting thread, with the right number: yes
+registers after the wait: same
+the wait returned 0xC0
+50 of 50 more right, 50 with the same result of the wait
+next wait: normal, returned 0x0, handler: none, registers: same
+
+3. a wait that is not alertable, interrupted directly
+handler during the wait: no, the thread still waits: yes
+handler before the program goes on: none, the wait returned 0x0, the event was taken: yes, registers: same
+next wait: ended at once, returned 0xC0, handler: right, registers: same
+
+4. an alertable wait, the event and the interruption together, directly
+handler before the program goes on: right, the wait returned 0xC0, the event was taken: no, registers: same
+next wait: normal, returned 0x0, handler: none, registers: same
+
+exit code of the program: right, a report that nobody read: none
+1 process created, 0 left besides the test
+done

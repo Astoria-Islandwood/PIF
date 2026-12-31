@@ -1,10 +1,11 @@
 # Registration and program start on Windows 11
 
-M2, steps 1 to 4. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+M2, steps 1 to 5. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
 through it? SUA on Windows 8 is the reference.
 
 "Static" means OBSERVED in the code of one build. "Tested" means that a program showed it on this build. Step 1 only read code. Step 2
-tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), and step 4 [`fork`](#tested-fork). **No setting of Windows was changed.**
+tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), step 4 [`fork`](#tested-fork), and
+step 5 the [interruption of a wait](#tested-interruption). **No setting of Windows was changed.**
 
 ## Result
 
@@ -209,6 +210,37 @@ later build can change or remove it.
 **What it does not show:** a program with several threads, a C library or other DLLs, open files and their shared position, a server that
 keeps track of the child, signals, and programs built with control-flow protection or shadow stacks.
 
+### Tested interruption
+
+For a signal, SUA has to interrupt a thread that waits in NT and run the handler on it. The test
+[`subsystem7-interrupt`](../../../tests/native/subsystem7-interrupt/README.md) does this in two ways: with the [steps of SUA](../interix/PROCESS-MODEL.md#signals),
+and directly, with an APC to the waiting thread.
+
+**Both ways work on this build (tested).** The handler runs on the waiting thread, and all 18 registers tested are the same afterwards: eight
+general-purpose and ten XMM registers. The stack pointer was not compared directly. But the two ways do not leave the same state:
+
+| Case | As in SUA | Directly |
+| --- | --- | --- |
+| An alertable wait is interrupted | The wait returns `0x4`. **This is not a result of the wait** | The wait returns `0xC0`, `STATUS_USER_APC` |
+| The wait is not alertable | The handler runs when the wait has ended by itself, before the program goes on. The wait returns `0x4`, although it took the event | The wait returns 0. The handler runs only at the next alertable wait |
+| The next alertable wait after that | **Ends at once with `0x101`, `STATUS_ALERTED`, without a reason.** The alert was left over | Ends at once with `0xC0`, because the handler runs now |
+| Event and interruption together | The interruption wins, and the event stays set | The same |
+
+**Where `0x4` comes from.** SUA's way saves the registers before it ends the wait, so there is no result yet. The saved result register already holds `0x4` (tested), and
+going back to the saved registers brings it back. It is probably the number of the system call, which is 4 for this wait on this build (INFERRED).
+
+**Why it matters.** SUA's client repeats a wait after `0xC0` and `0x101`, and takes other values that are not errors as success (static). A program that checks in this
+way would take an interrupted wait on Windows 11 for a successful one (INFERRED). Whether SUA on Windows 8 has this problem is UNKNOWN: it was not tested, and the
+client defers signals while it holds its internal heap locks. Setting the result to `0x101` by hand does not solve it. In one broken copy of the test, a wait that had
+taken the event then also said "alerted", so the program would lose the event.
+
+**For PIF:** for alertable waits, the direct way is simpler and tells the truth about the wait. It needs no second thread and no change of registers. Its documented form is
+[`QueueUserAPC`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-queueuserapc), which was not tested here. No way is selected.
+In both ways, a wait that is not alertable delays the handler. So the waits of a PIF runtime should be alertable (INFERRED).
+
+**What it does not show:** a thread that computes, a blocked read, several signals at once, locks, a C library, and programs built with control-flow protection or
+shadow stacks.
+
 ## Ways to start a POSIX program
 
 No way is selected.
@@ -232,6 +264,8 @@ only for names that are listed. A general way was not found. This says nothing a
   PIF does not answer it, so it stays a question of its own in M2.
 - Whether the buffer protection of the compiler works in a program with subsystem 7.
 - Whether `fork` still works with several threads, a C library and the other protections of the compiler.
+- How a thread that computes can be interrupted. SUA uses the same steps for it. A documented candidate is `QueueUserAPC2` with a special APC.
+- Whether SUA on Windows 8 also gets the wrong result from an interrupted wait. This needs the reference VM.
 - Whether way 3 really works for a program with subsystem 7. A test changes the registry, so it needs the owner's approval.
 - Whether a server under another name really starts and registers. A test changes the Session Manager's configuration, so it needs a
   disposable Windows 11 machine and the owner's approval.
@@ -243,8 +277,8 @@ only for names that are listed. A general way was not found. This says nothing a
 
 Three directions are open. The owner decides.
 
-1. **On this computer, without changing settings:** interrupt a waiting thread and receive a fault, from the
-   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone), with programs of subsystem 7. Signals need both. `fork` is [done](#tested-fork).
+1. **On this computer, without changing settings:** interrupt a thread that computes and so never waits, and then receive a fault, from the
+   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone), with programs of subsystem 7. Signals need both. [`fork`](#tested-fork) and the [interruption of a wait](#tested-interruption) are done.
 2. **On this computer, by reading code:** how an unchanged Windows program could reach PIF. So far, only way 3 is known.
 3. **On a disposable Windows 11 machine:** the registration of a server under another name, in the list `Optional`, and way 3. This changes
    settings of Windows, so it needs the owner's approval.

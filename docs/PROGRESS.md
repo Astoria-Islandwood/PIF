@@ -61,10 +61,16 @@ subsystem 7 can `fork` on Windows 11 build 26300 with the call that SUA used.** 
 threads, a C library, files and signals are open. The first review found that one case proved too little (M2-FORK-01). It is corrected, and the
 re-check closed it and recommended acceptance.
 
+M2, step 5 is accepted by the owner on 2026-12-31. The test [`subsystem7-interrupt`](../tests/native/subsystem7-interrupt/README.md) passed on the host. **A waiting thread in a
+program with subsystem 7 can be interrupted, and the handler runs on it, with the steps of SUA and with a direct APC.** With the steps of SUA, the wait returns a
+meaningless value, and an alert can be left over. The direct way has neither problem. A thread that computes is open. The first review found that a delayed
+handler was not checked (M2-INT-01). It is corrected, and the re-check closed it and recommended
+acceptance.
+
 ## Next tasks
 
-1. M2, step 5: a small test that interrupts a waiting thread in a program of subsystem 7. The owner chose it on 2026-12-31. Receiving a fault follows as a
-   [separate test](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). M2 asks how
+1. Paused at the owner's request after M2, step 5. The owner chooses the [next step](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). The review recommends a thread that
+   computes first, and then a fault as a separate test. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
@@ -506,3 +512,20 @@ the end of the parent.
 
 **Lessons.** A test of "separate" needs an opposite case. The block that is shared on purpose shows that the method would notice shared memory. A statement about an order
 needs a step that is only possible in that order. Two end states do not show it.
+
+### 2026-12-31, nineteenth session: M2, step 5
+
+**Completed.** The owner accepted step 4, and it was pushed. New: `tests/native/subsystem7-interrupt/`, with the results in
+[SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#tested-interruption). No setting, runtime code, public header or decision was changed.
+
+**Tests.** The present form passed in PowerShell 7 and in Windows PowerShell 5.1, and 89 overlapping runs gave the same lines. Thirteen broken copies failed for the right
+reason. No process was left, and no terminal window opened.
+
+**What went wrong.** Two predictions. In the first form, one case disturbed the next one: an alert was left over. The test now checks after every case what the next wait
+does. When the event and the interruption arrive together, the interruption wins, not the event.
+
+**Review.** M2-INT-01, corrected and closed by the re-check: a handler that ran only at the next wait was counted but not checked, and two wrong programs passed. Open: two overlapping runs of the
+earlier form failed at the end of the program for the reviewer. This could not be repeated. The test now prints more if it happens.
+The re-check also corrected a statement about the registers: the test compares 18 of them, but not the stack pointer.
+
+**Lessons.** A report that is read has to be checked, wherever it arrives. Check not only the result of a case but also the state that it leaves. The disturbance between two cases was the most useful finding of this step.
