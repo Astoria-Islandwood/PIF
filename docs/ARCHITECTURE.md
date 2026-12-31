@@ -102,7 +102,8 @@ sequenceDiagram
 
 ## Candidates for PIF
 
-These are to be evaluated in M2. None has been selected. What M1 found for each of them is in the
+**The final goal is A.** M2 asks by which way Windows 11 can reach it, not whether PIF wants it. B and C can be intermediate
+milestones. No design has been selected yet. What M1 found for each of them is in the
 [M1 report](milestones/M1-REPORT.md#what-m1-means-for-the-candidates).
 
 - **A.** Original NT environment-subsystem integration

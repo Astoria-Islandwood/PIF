@@ -4,8 +4,8 @@
 
 PIF researches, preserves and independently reimplements the historical Windows NT POSIX
 environment subsystem and its successors: OpenNT, Interix and the Subsystem for UNIX-based
-Applications (SUA). The long-term goal is native POSIX application support on modern
-Windows NT.
+Applications (SUA). The goal is a genuine POSIX environment subsystem for modern Windows NT:
+Windows recognizes a POSIX program and starts it through PIF, as Windows 8 did through SUA.
 
 **Status:** milestones M0, the research baseline, and M1, the architecture study, are complete and accepted. There is no runtime to use yet.
 See [progress](docs/PROGRESS.md) and the [M0 report](docs/milestones/M0-REPORT.md).

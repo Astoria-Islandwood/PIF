@@ -2,7 +2,7 @@
 
 ## Current state
 
-**The owner accepted M1 on 2026-12-31. The project pauses before M2 until the owner starts it.** M0 was accepted on 2026-12-29,
+**The owner accepted M1 on 2026-12-31. The owner started M2 the same day.** M0 was accepted on 2026-12-29,
 including the `struct stat` study. The [third review](reviews/M0-REVIEW-R3.md) verified ABI-01 to ABI-05 and INV-01.
 
 The owner asked for one more M0 study after that review: the [x64 `struct stat` of SUA](research/interix/SUA-X64-STAT-LAYOUT.md).
@@ -43,8 +43,8 @@ and its `CreateProcess` has no case for POSIX programs.** This was read, not tes
 
 ## Next tasks
 
-1. Owner: start M2, the study of what modern Windows allows. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes
-   its first probes. Nothing of M2 has begun.
+1. M2, step 1: read the Windows 11 code for registration and program start. M2 asks how Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
+   the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
    installed with Visual Studio 2026, which the text of ADR-001 does not say yet. The data model (Q10) must be settled before M3
    fixes any public type. M1 does not depend on it.
