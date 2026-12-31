@@ -1,8 +1,41 @@
 # Dependencies of SUA on the system below it
 
-M1 study, in progress. It covers the [kernel driver](#kernel-driver-psxdrvsys), and the native calls behind
-[messages and process creation](#messages-and-process-creation) and [signals, `exec` and exit](#signals-exec-and-exit). Other
-services follow.
+M1 study. It lists what SUA needs from Windows, and which of it has a supported interface today:
+
+| Section | Subject |
+| --- | --- |
+| [Unsupported dependencies](#dependencies-without-a-supported-interface) | The short list for all of SUA |
+| [Kernel driver](#kernel-driver-psxdrvsys) | `psxdrv.sys` and the state of open files |
+| [Messages and process creation](#messages-and-process-creation) | Ports, shared memory, `fork` |
+| [Signals, `exec` and exit](#signals-exec-and-exit) | Interrupting threads, new images, exit codes |
+| [Session Manager and start](#session-manager-and-start) | Registration, start on demand, launch of a program, licence |
+| [Files](#files) | Names, modes, links, special files, removal |
+| [Users and security](#users-and-security) | IDs, tokens, set-id programs, privileges |
+| [Other services](#other-services) | Memory, sockets, terminals, time, debugging |
+
+## Dependencies without a supported interface
+
+"Supported" means documented by Microsoft for applications or services. The list comes from the tables below. It says nothing
+about whether an undocumented call still works on Windows 11. That is a question for M2.
+
+| Need | What SUA uses | State of the documentation | Effect on PIF |
+| --- | --- | --- | --- |
+| **Being an environment subsystem** | Start by the Session Manager, registration for image type 7 with `RtlConnectToSm` | A value, two lists and a security policy are described. The registration call is not. [Windows 11 drops the entry `Posix`](#windows-11-compared-with-windows-8) | Decides candidate A (Q9) |
+| **Starting a subsystem program from Windows** | `CreateProcess` recognizes the image type and starts `posix.exe` | No interface found to add such a handler. The code for POSIX is gone in Windows 11 | Programs need a launcher, or an ordinary Windows image type |
+| **`fork`** | `RtlCloneUserProcess` | None found | The largest single gap for candidates B and C |
+| **Faults delivered to a server** | Exception port of the process | None found. Only debuggers are documented | A handler inside the process, or a debugger, or an undocumented call |
+| **A token for any user without a password** | `NtCreateToken` | None found. `LsaLogonUser` has S4U logons with conditions | Set-id programs, `setuid`, `cron` |
+| **Reading the user database directly** | `samlib.dll` | None found for the DLL. Documented functions cover common queries | Replaceable in part (INFERRED) |
+| **Replacing the token and the ports of a running process** | `NtSetInformationProcess` | None found for these classes | Only a service that creates the process itself can choose the token |
+| **Reading and changing one extended attribute of a file** | `NtSetEaFile`, `NtQueryEaFile` | Driver documentation only. For applications, `BackupRead` and `BackupWrite` have a [stream with extended attributes](https://learn.microsoft.com/windows/win32/api/winbase/ns-winbase-win32_stream_id) | Whether the backup functions can change one attribute and keep the others, as SUA does, is open |
+| **Server and thread identity in one message** | LPC port messages | LPC is not for direct use. Local RPC and named pipes give the process, not the thread | The protocol must carry the thread and prove it |
+
+Interrupting a thread for a signal is not in this list. SUA itself ends only alertable waits, and [documented functions](#signals-exec-and-exit)
+exist for that and for running code. They have limits, and whether they are enough together is not shown.
+
+Everything else that this study found has a documented counterpart, at least for common cases. None of the counterparts was
+tested. An equivalent for one call is not an equivalent for the whole: the main property of SUA is that **one trusted
+server owns all relationships**, and that Windows starts it and trusts it as part of the system.
 
 ## Kernel driver `psxdrv.sys`
 
@@ -186,13 +219,13 @@ same as an equivalent for a subsystem, so the last column names what remains ope
 | --- | --- | --- | --- |
 | Request and reply | `NtSecureConnectPort` or `NtConnectPort`, `NtRequestWaitReplyPort`, `NtReplyWaitReceivePort` and related calls | Not these. Microsoft advises against using LPC or ALPC directly and names [local RPC](https://learn.microsoft.com/security-updates/securitybulletins/2013/ms13-102) as the supported way | A server that answers later, without a thread for each blocked call. Use by a native subsystem, before or without Win32 |
 | Caller's identity | Process and thread ID in each message, `NtImpersonateClientOfPort` | The process ID, for [local RPC](https://learn.microsoft.com/windows/win32/api/rpcasync/ns-rpcasync-rpc_call_attributes_v2_w) and for [named pipes](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-getnamedpipeclientprocessid) | **The calling thread.** These pages name no thread ID. SUA needs it to block, interrupt and signal the right thread |
-| Identity of the server | Required account in `NtSecureConnectPort` | Not looked up | How a program recognizes the real server |
+| Identity of the server | Required account in `NtSecureConnectPort` | Local RPC can demand a server account with [`RPC_SECURITY_QOS_V3`](https://learn.microsoft.com/windows/win32/api/rpcdce/ns-rpcdce-rpc_security_qos_v3_w). A named pipe gives only the [process ID of the server](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-getnamedpipeserverprocessid) | Not tested. SUA drops its check in the [fallback](PROCESS-MODEL.md#messages-between-a-program-and-the-server) |
 | Shared memory | `NtCreateSection`, `NtMapViewOfSection` | [File mapping objects](https://learn.microsoft.com/windows/win32/memory/creating-named-shared-memory) | Nothing found so far |
 | Passing handles | `NtDuplicateObject` | [`DuplicateHandle`](https://learn.microsoft.com/windows/win32/api/handleapi/nf-handleapi-duplicatehandle) | Which rights the server needs on each program |
 | Access to a program's memory | `NtReadVirtualMemory`, `NtWriteVirtualMemory` | [`ReadProcessMemory`](https://learn.microsoft.com/windows/win32/api/memoryapi/nf-memoryapi-readprocessmemory), [`WriteProcessMemory`](https://learn.microsoft.com/windows/win32/api/memoryapi/nf-memoryapi-writeprocessmemory) | The same rights |
 | `fork` | `RtlCloneUserProcess` | Not found | The clone itself, and rebuilding the connection and the signal thread in the child |
 | Faults as signals | The server's port as exception port of the process | Not found. The documented [order of handlers](https://learn.microsoft.com/windows/win32/debug/exception-dispatching) names only a debugger outside the process | **Delivery to the server.** A handler inside the process is a HYPOTHESIS, not an equivalent: it runs in the process that failed |
-| Subsystem integration | Start by the Session Manager, `\PSXSS\SbApiPort` | Not studied yet | Everything. No row above says anything about it |
+| Subsystem integration | Start by the Session Manager, `\PSXSS\SbApiPort` | See [Session Manager and start](#session-manager-and-start) | Everything. No row above says anything about it |
 
 Classic LPC calls still work on Windows 8 because the kernel provides them on top of ALPC. Microsoft's debugger
 documentation [says the same](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/-lpc), and the ports of SUA
@@ -210,4 +243,145 @@ the alternatives was tested.
 | Return from a handler | `NtContinue` | [`SetThreadContext`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadcontext), but only for a suspended thread | Not looked up further |
 | `exec` | `RtlCreateUserProcess`, suspended, for an image with subsystem 7 | [`CreateProcess`](https://learn.microsoft.com/windows/win32/procthread/creating-processes) for Windows programs | Q9 decides whether Windows 11 can start an image with subsystem 7 |
 | Exit code | `NtTerminateProcess` | [`GetExitCodeProcess`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-getexitcodeprocess) to read it | The code cannot tell an exit status from a signal, so a separate record is needed |
-| Stop and continue a Win32 process | `NtSuspendProcess`, `NtResumeProcess` | Not looked up | Everything |
+| Stop and continue a Win32 process | `NtSuspendProcess`, `NtResumeProcess` | Not found for a whole process. `SuspendThread` works on one thread and is designed for debuggers | Threads that start in between |
+
+## Session Manager and start
+
+Sources: `psxss.exe`, `posix.exe`, `psxrun.exe`, `psxdll.dll`, `smss.exe` and `KernelBase.dll` of Windows 8 x64 (static, with
+[hashes](COMPONENTS.md#sha-256)), the registry and process list of the VM, and the test
+[`sua-launch`](../../../tests/compat/sua-launch/README.md). For Windows 11, two files of the host were read (static).
+
+### Registration and start of the server
+
+```mermaid
+sequenceDiagram
+    participant M as smss.exe
+    participant S as psxss.exe
+    participant W as Windows licensing
+    participant I as Server's own children
+    M->>S: start, from the value "Posix" (tested)
+    S->>S: create the object directory \PSXSS and the port SbApiPort
+    S->>M: RtlConnectToSm: "SbApiPort serves image type 7"
+    Note over S: the result is not checked
+    M->>S: requests at SbApiPort are answered, but nothing is done
+    S->>W: is SUA licensed?
+    S->>S: find the POSIX root, load psxdrv.sys, create threads,<br/>terminal table, mounts and the ports for programs
+    S->>I: start psxrun.exe -u /usr/sbin/init
+```
+
+| Property | Finding | Evidence |
+| --- | --- | --- |
+| Registration in the registry | `Session Manager\SubSystems`: `Posix` names the program, `Required` and `Optional` decide when it starts, `PosixSingleInstance` is 1 | [OBSERVED](COMPONENTS.md#startup) |
+| Registration at run time | The server tells the Session Manager that its port `SbApiPort` serves images with subsystem 7. It ignores the result | Static |
+| Who can register | **The Session Manager looks for the caller among the subsystems that it started itself.** One process of each session, known to the Session Manager, is an exception. A connection of any other process does not register an image type, and the connection itself can fail. On the ordinary path, a second server for the same image type in the same session is refused | Static, `smss.exe` |
+| `SbApiPort` | Only SYSTEM can open it. The thread behind it accepts connections, answers message numbers from 4 on and leaves lower ones unanswered. **It carries out nothing** | Static, checked in the assembly code |
+| Start on demand | Still present in `posix.exe`, `psxrun.exe` and `psxdll.dll`. If the server's objects are missing, they ask the Session Manager by message number 4 to start the subsystem named `POSIX`, and try again up to 60 times. For an ordinary program, the Session Manager searches only the subsystems that wait for such a request | Static, both ends. Not used on this VM, where the server starts at boot |
+| Licence | The server needs one of two Windows licence values, `sua-EnableSUA` or `suaCore-EnableSUACore`. Without one, it waits for a change of the licensing policy and later gives up | Static. Tested: on the VM the first value is 1 and the second does not exist |
+| Safe mode | The server does not run | Static |
+| Order of start | The port for programs is created after the driver is loaded and the mounts are made. **A failure before that leaves SUA without any port for programs** | Static |
+
+### Launch of a program
+
+`CreateProcess` itself knows POSIX programs. If the new image has subsystem 7, `KernelBase.dll` starts `posix.exe` in its place and
+passes the original command (static and tested). The caller gets the process of `posix.exe`, never that of the program.
+[PROCESS-MODEL.md](PROCESS-MODEL.md#launch-from-windows) shows the steps.
+
+### Windows 11 compared with Windows 8
+
+This compares the code of two files. **Nothing was started and no setting was changed.** The host is build 26300, its `smss.exe` has
+version 10.0.26100.10248, like its `KernelBase.dll`. Only the 64-bit files were read, so the row on `CreateProcess` holds for the 64-bit
+code only.
+
+For `C:\Windows\System32\smss.exe`, the PowerShell property `(Get-Item FILE).VersionInfo.FileVersion` shows 10.0.26100.1 instead. The language
+file `en-US\smss.exe.mui` beside it carries that number. A copy of `smss.exe` without the language file has the same hash and shows
+10.0.26100.10248. The properties `FileMajorPart` to `FilePrivatePart` give 10.0.26100.10248 for both (OBSERVED).
+
+| Host file | SHA-256 |
+| --- | --- |
+| `System32\smss.exe` | `5c1ef0d648e7c8dba05c261f3e45727938712b23afa2b830a3ed51be36ca6e36` |
+| `System32\KernelBase.dll` | `fdc5194a65b53456e86d50a1d287f2f3687ba3ccda787bd6d4344cf5c479a1e5` |
+
+| Subject | Windows 8 | Windows 11 host | Evidence |
+| --- | --- | --- | --- |
+| Entry `Posix` in the registry | Starts the server | **Read and thrown away.** The Session Manager compares the stored name of each entry with `Posix` and drops an exact match, whether it is in `Required` or in `Optional`. Upper and lower case count | Static, checked in the assembly code |
+| Entries with other names | Kept | Kept at this point. What happens to them later was not followed | Static |
+| `PosixSingleInstance` | Read | The name does not appear | Static |
+| Registration of an image type, message number 4 | Present | Code for both is still present. It was not compared in full | Static |
+| `CreateProcess` with subsystem 7 | Starts `posix.exe` | **No such case.** An image that reaches the check with a subsystem other than 2 or 3 leads to error 129. An earlier failure could give another result | Static, checked in the assembly code |
+| Registry | `Posix` in both lists | `Required` is `Debug, Windows`, `Optional` is empty | OBSERVED |
+
+So files and registry entries alone could not bring the original subsystem back on this Windows 11 build (INFERRED). The code that drops
+`Posix` is written for that name only. Why it was added, and in which release, is UNKNOWN. **This is the most important input for
+candidate A.** It needs a test in M2 before a decision.
+
+### Documented parts
+
+| Part | Documentation |
+| --- | --- |
+| Image type 7 | The [linker option](https://learn.microsoft.com/cpp/build/reference/subsystem-specify-subsystem) `/SUBSYSTEM:POSIX` is still in the current documentation of MSVC |
+| Value `Posix` | A [security bulletin of 2004](https://learn.microsoft.com/security-updates/securitybulletins/2004/ms04-020) gives name, type and content, for Windows NT 4.0 and 2000 |
+| List `Optional` | The policy ["System settings: Optional subsystems"](https://learn.microsoft.com/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/system-settings-optional-subsystems), in the archived documentation of Windows 10. It names SFU 3.0 as a user of this list |
+| Case-sensitive names | The policy ["Require case insensitivity for non-Windows subsystems"](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions), documented for Windows 11 too. It says that the kernel supports case sensitivity for other subsystems |
+| Registration call, message to start a subsystem, protocol of `SbApiPort` | Nothing found on 2026-12-31 |
+
+These pages show that Microsoft described how a POSIX subsystem is switched on and off. **They do not show that Windows 11 can
+still run one.**
+
+## Files
+
+The server opens almost every file itself with `Nt` calls and keeps the POSIX view. All rows are static unless marked. The effects
+on `stat` are in [SUA-X64-STAT-LAYOUT.md](SUA-X64-STAT-LAYOUT.md).
+
+| Need | What SUA does | Documented interface | Open for PIF |
+| --- | --- | --- | --- |
+| Case-sensitive names | Opens without the flag for case-insensitive names. **Windows obeys this only if the policy above is off** (documented). On the VM it is off, on the Windows 11 host it is on | [`FILE_FLAG_POSIX_SEMANTICS`](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew), under the same policy. Since Windows 10, a [flag for each directory](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_case_sensitive_information) | The policy is a setting for the whole machine. Which way fits is a question for M4 |
+| Owner, group and mode | Builds an access control list for owner, group and others | [`SetSecurityInfo`](https://learn.microsoft.com/windows/win32/api/aclapi/nf-aclapi-setsecurityinfo) | The exact list that SUA builds was not studied |
+| Set-id and sticky bits | Extended attribute `SETFILEBITS` | [`ZwSetEaFile`](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/nf-ntifs-zwseteafile) for drivers. The [backup functions](https://learn.microsoft.com/windows/win32/api/winbase/ns-winbase-win32_stream_id) carry extended attributes as a stream | Another place for the bits, or this call |
+| Hard links | NTFS links | [`CreateHardLink`](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createhardlinkw) | None found |
+| Symbolic links | **Its own format:** a file with the system attribute that begins with `IntxLNK`. Windows programs see an ordinary small file | [`CreateSymbolicLink`](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createsymboliclinkw) makes NTFS links, which Windows follows | Reading old links. NTFS links tell files from directories, POSIX links do not |
+| Device files and FIFOs | Files with the system attribute. Devices begin with `IntxCHR` or `IntxBLK` | None needed. The meaning exists only in the server | Reading old files |
+| Removal of an open file | Marks the file for deletion. If it is still open, it is first moved to a directory `$$psxjunk` in the root of the drive, which the server empties at its next start | [`FILE_DISPOSITION_POSIX_SEMANTICS`](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntddk/ns-ntddk-_file_disposition_information_ex) removes the name at once and keeps the data for open handles | **Better than in 2012.** Mapped files are an exception in the documentation |
+| Replacing an open file by `rename` | Not studied further | [`FILE_RENAME_POSIX_SEMANTICS`](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information) | Its exact limits |
+| Sharing | Opens with all sharing rights | `CreateFile` with all sharing rights | Files that a Windows program opened without sharing still fail |
+| Network drives | Windows network functions, and special attributes for NFS | Windows network functions | NFS administration is outside the scope of PIF |
+
+## Users and security
+
+All rows are static. The server runs as SYSTEM and uses rights that an ordinary program never has.
+
+| Need | What SUA does | Documented interface | Open for PIF |
+| --- | --- | --- | --- |
+| User and group IDs | Translates security identifiers to numbers, with an offset for each domain. Can ask LDAP or a user mapping server | A [rule for POSIX IDs](https://learn.microsoft.com/windows/win32/secmgmt/mapping-posix-identifiers) is documented. **This build follows it only in part:** the offsets `0x20000` (built-in) and `0x30000` (local accounts) agree. For the primary domain the page says `0x40000`, but the server uses bit 52 of a 64-bit number, and `0x40000` for security packages | Programs see 32-bit IDs. How the server shortens its numbers was not studied |
+| `getpwnam` and similar | `samlib.dll` and the local security authority | [`NetUserEnum`](https://learn.microsoft.com/windows/win32/api/lmaccess/nf-lmaccess-netuserenum) and related functions, [`LsaLookupSids2`](https://learn.microsoft.com/windows/win32/api/ntsecapi/nf-ntsecapi-lsalookupsids2) | Fields such as shell and home directory |
+| Login with a password | `LogonUserW`, `LoadUserProfileW` | [`LogonUser`](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-logonuserw) | None found |
+| `setuid`, set-id programs | **`NtCreateToken`:** the server composes a token for any user, without a password | Not found. [`LsaLogonUser`](https://learn.microsoft.com/windows/win32/api/ntsecapi/nf-ntsecapi-lsalogonuser) has S4U logons, for which the page names conditions such as a domain account | Local accounts, and which privileges the server needs. SYSTEM is a supported account for a [service](https://learn.microsoft.com/windows/win32/services/about-services) |
+| Switch for set-id programs | The registry value `EnableSetuidBinaries`, and a signature of the file in the extended attribute `CRYPTSIGNATURE` | Ordinary cryptography functions | Whether PIF wants set-id programs at all |
+| Token of a new process | `NtSetInformationProcess`, after the process exists | [`CreateProcessAsUser`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessasuserw), at creation | `fork` followed by `setuid`: the token of a running process |
+| Special rights | Own privilege names, such as `SeInterixSetIdsPrivilege` and `SeInterixAccessAllFilesPrivilege`, and Windows backup and restore rights | [Windows privileges](https://learn.microsoft.com/windows/win32/secauthz/privilege-constants) | Where PIF keeps such rights |
+
+## Other services
+
+All rows are static.
+
+| Need | What SUA does | Documented interface | Open for PIF |
+| --- | --- | --- | --- |
+| System V shared memory | The server creates a section and maps it into the program, whose address space it can change | [`MapViewOfFile3`](https://learn.microsoft.com/windows/win32/api/memoryapi/nf-memoryapi-mapviewoffile3) maps into another process, from Windows 10 on | Lifetime: such memory exists until it is removed, so somebody must hold it |
+| Internet sockets | The server owns all Winsock sockets. A hidden window receives their events | [`WSAEventSelect`](https://learn.microsoft.com/windows/win32/api/winsock2/nf-winsock2-wsaeventselect) works without a window | Sharing one socket after `fork` |
+| Local sockets | The server's own code. Windows takes no part | No page found for `AF_UNIX` in Winsock | M5 |
+| Console | `posix.exe`, one for each session, with Windows console functions | [Pseudoconsoles](https://learn.microsoft.com/windows/console/createpseudoconsole) let a program take the place of the console window | A pseudoconsole knows no process groups, foreground group or `SIGTTIN`. That state stays with PIF |
+| Pseudoterminals | `posix.exe` in a special mode, started by the server | The same | The same |
+| Timers | `NtCreateTimer` with a thread in the server | [Waitable timers](https://learn.microsoft.com/windows/win32/api/synchapi/nf-synchapi-createwaitabletimerexw) | None found |
+| Setting the clock | `NtSetSystemTime` | [`SetSystemTime`](https://learn.microsoft.com/windows/win32/api/sysinfoapi/nf-sysinfoapi-setsystemtime) | None found |
+| Core files | `MiniDumpWriteDump` | [The same](https://learn.microsoft.com/windows/win32/api/minidumpapiset/nf-minidumpapiset-minidumpwritedump) | None found |
+| Debugging | Own port `DBGMSGPORT`, own `ptrace`. `posixsscom.dll` is the Windows end of that port | [`DebugActiveProcess`](https://learn.microsoft.com/windows/win32/api/debugapi/nf-debugapi-debugactiveprocess), for Windows debuggers | `ptrace` between POSIX programs |
+| Starting Win32 programs | `CreateProcessAsUserW`, or `CreateProcessW` in `posix.exe` | The same | None found |
+| Kernel driver | `NtLoadDriver` for `psxdrv.sys` | [Not needed](#what-this-means-for-pif), as far as this study shows | The decision is deferred |
+
+## Limits of the last three sections
+
+- One build of one release, x64 server code. The x86 client was not read for these subjects. For Windows 11, only the parts named above
+  were read.
+- The tables cover the needs that the code shows. They are not a list of all calls, and most rows were not tested.
+- The documentation was searched on 2026-12-31. A page that exists proves neither equal behaviour nor sufficient rights.
+- The native names in the tables above are still exported on the Windows 11 host, build 26300 (OBSERVED on 2026-12-31).
+  **None was called.** An export proves nothing about use outside a subsystem.

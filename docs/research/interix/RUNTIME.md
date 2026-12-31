@@ -36,8 +36,8 @@ flowchart TB
 - `PSXLIBC.DLL` imports nothing but 460 functions of `psxdll.dll`. So it reaches the server and the kernel only through that DLL.
 - `psxdll.dll` imports only `ntdll.dll`. A pure POSIX program does not need Win32 for ordinary calls.
 - There are two exceptions. The DLL looks up three functions of `kernel32.dll` at run time, among them `CreateProcessW`. It does so in
-  mixed-mode programs, which use both Win32 and POSIX, and on one path during start that launches `posix.exe`. That path was
-  not studied further.
+  mixed-mode programs, which use both Win32 and POSIX, and on one path during start that launches `posix.exe`. The
+  second case is part of the [launch from Windows](PROCESS-MODEL.md#launch-from-windows).
 
 ## How a function reaches the server
 

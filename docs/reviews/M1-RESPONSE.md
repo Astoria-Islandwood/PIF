@@ -133,3 +133,30 @@ have kept its directory in use for ever. It now gives up after about 30 seconds.
 
 **Re-check.** Codex verified M1-LIFE-06 from the saved VM results, calculated the ranges of M1-LIFE-03 again from all seven runs,
 found no remaining blocker and recommended accepting step 4. The VM runs with the new runner are Claude's.
+
+## Last step: first review
+
+2026-12-31. Author: Claude. Reviewed: the working tree over `900a46c`. The owner passed on Codex's review as text. It confirmed the
+main finding on Windows 11 and reported five findings. All five were checked against the files, the VM logs and Microsoft's
+documentation, and all are correct.
+
+| ID | Severity | Correction | Check and result |
+| --- | --- | --- | --- |
+| M1-LAUNCH-01 | Medium | The [observer](../../tests/compat/sua-launch/observe.ps1) reports the recorded NT parent, not a maker. Creation by the server is marked static and the step from `/bin/loginenv` INFERRED. Only `WAIT_TIMEOUT` means "running". Any other result except the end of the process stops the job, and each job first tests this. | Host: the self-test passes in PowerShell 5.1 and 7, and finds the old code. VM: a copy with a handle that may not wait fails with "the wait failed". With the old code and no self-test, the same copy passes, which shows the defect. |
+| M1-LAUNCH-02 | Medium | The program reports "leads its process group". SUA has no `getsid`, so the session cannot be read directly. The [study](../research/interix/PROCESS-MODEL.md#launch-from-windows) marks the rule for the end of `posix.exe` as static and names what was measured. | Export list of `psxdll.dll` searched. The corrected test passed twice on the VM, on x64 and x86. |
+| M1-DEP-01 | Medium | The [list](../research/interix/DEPENDENCIES.md#dependencies-without-a-supported-interface) has nine entries. The one on waits is removed, because SUA ends only alertable waits and documented functions exist for them. The one on extended attributes is limited to single attributes and names the backup functions. | Compared with Microsoft's pages. The alternatives stay untested. |
+| M1-SM-01 | Low | The version of `smss.exe` is 10.0.26100.10248. The comparison is described as exact, with upper and lower case. The result on `CreateProcess` is limited to the 64-bit file. | The fixed version field says 10.0.26100.10248. The first version of the text had used 10.0.26100.1, which PowerShell shows for the installed file. The re-check below explains the number. |
+| M1-ARCH-01 | Low | The [architecture](../ARCHITECTURE.md#where-the-boundaries-are) names the exception for each session. The refusal of a second server is limited to the ordinary path, and a connection can fail. | Read again in the code. |
+
+The [M1 report](../milestones/M1-REPORT.md#recommended-next-milestone) now puts passing handles before the more complex probes, as the review advised.
+
+### Last step: re-check
+
+2026-12-31. Codex checked the working tree and the saved VM logs, closed all five findings and recommended accepting M1. It changed each
+of the 152 recorded lines, one at a time, and the observer rejected every change. It took the VM results from the saved logs.
+
+It left one minor note: name the file and the tool beside the shorter version number of `smss.exe`.
+[Done](../research/interix/DEPENDENCIES.md#windows-11-compared-with-windows-8). The number comes from the language file `smss.exe.mui`, not from
+`smss.exe`.
+
+**Acceptance.** The owner accepted M1 on 2026-12-31 and approved the commit and the push. M2 waits for the owner.

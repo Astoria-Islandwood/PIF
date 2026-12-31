@@ -1,6 +1,6 @@
 # References
 
-"Read" states how far the source was actually consulted, as of 2026-12-28.
+"Read" states how far the source was actually consulted, as of 2026-12-31.
 
 | ID | Source | Read |
 | --- | --- | --- |
@@ -20,6 +20,12 @@
 | R14 | Microsoft, [Features removed or deprecated in Windows Server 2012 R2](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/dn303411(v=ws.11)) | Via a summary |
 | R15 | Microsoft, [x64 calling convention](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention) | Via a summary |
 | R16 | Microsoft, [Abstract data models](https://learn.microsoft.com/en-us/windows/win32/winprog64/abstract-data-models) | Via a summary |
+| R17 | Microsoft, [System settings: Optional subsystems](https://learn.microsoft.com/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/system-settings-optional-subsystems) | Excerpt |
+| R18 | Microsoft, [Security options, policy CSP](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions) | Entry on case insensitivity |
+| R19 | Microsoft, [Security bulletin MS04-020](https://learn.microsoft.com/security-updates/securitybulletins/2004/ms04-020) | Parts on the POSIX subsystem |
+| R20 | Microsoft, [Mapping Posix Identifiers](https://learn.microsoft.com/windows/win32/secmgmt/mapping-posix-identifiers) | Excerpt |
+
+The pages for single Windows functions are linked where they are used, in [DEPENDENCIES.md](research/interix/DEPENDENCIES.md).
 
 R3 is a community-edited wiki hosted by Microsoft, so it carries less weight than R1 or R4.
 

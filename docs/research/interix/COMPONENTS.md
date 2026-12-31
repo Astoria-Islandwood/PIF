@@ -52,14 +52,15 @@ imports only. The client DLLs import `LdrLoadDll`, and the server and session ma
   See [PROCESS-MODEL.md](PROCESS-MODEL.md#messages-between-a-program-and-the-server).
 - **Process creation.** `psxdll.dll` imports `RtlCloneUserProcess` and `RtlCreateUserProcess`. The first is
   the core of [`fork()`](PROCESS-MODEL.md#fork).
-- **Signals.** `psxss.exe` imports `NtQueueApcThread` and the thread-context calls. HYPOTHESIS: these
-  deliver signals.
+- **Signals.** `psxss.exe` imports `NtQueueApcThread` and the thread-context calls. The server uses both to
+  [interrupt a program](PROCESS-MODEL.md#signals) for a signal.
 - **Driver.** `psxdrv.sys` is registered as a file-system driver with demand start, and it was running.
   It is not a filesystem. It keeps times and flags that processes share through an open file. The server opens
   its device and hands the handles to programs. See [DEPENDENCIES.md](DEPENDENCIES.md#kernel-driver-psxdrvsys).
 - **`posixsscom.dll`** exports functions including `ConnectToPSXSS`, `RequestToPSXSS`,
-  `WaitForNotification`, `SuspendProcess` and `ResumeProcess`. HYPOTHESIS: it supports the Visual Studio
-  debugger add-in.
+  `WaitForNotification`, `SuspendProcess` and `ResumeProcess`. It is the Windows end of the server's port for debuggers,
+  `\PSXSS\DBGMSGPORT` (OBSERVED in its code). It can also tell whether a file is a POSIX program, a mixed-mode program or an ordinary
+  Windows program. Which debugger loads it is not known. HYPOTHESIS: the Visual Studio add-in of SUA.
 - **`psxdllsvr.dll`** looks like a second build of `psxdll.dll` for programs whose C library holds the locale (INFERRED). Only
   programs of the optional SVR-5 utilities were found to name it. They are not installed here. See [RUNTIME.md](RUNTIME.md#psxdlldll-and-psxdllsvrdll).
 
@@ -77,10 +78,19 @@ OpenNT in 1997 started the server on first use by default. Here it starts at boo
 version 6.2.9200.16384) tells Windows to append `Posix` to `Required` (OBSERVED in the
 [M0 review](../codex/RESEARCH-LOG.md#t1-inventory-and-startup)). Other releases are UNKNOWN.
 
+How the server registers itself, what it needs before it serves programs, and which parts of Windows know about POSIX is in
+[DEPENDENCIES.md](DEPENDENCIES.md#session-manager-and-start). How a program is started is in
+[PROCESS-MODEL.md](PROCESS-MODEL.md#launch-from-windows).
+
 ## SHA-256
+
+The first three files belong to Windows 8 itself. They were copied to private storage on 2026-12-31 to study the start of programs.
 
 | File | SHA-256 |
 | --- | --- |
+| `System32\smss.exe` | `04b671cf2f269a12b996633e83b397f2924ebbac425919d74e2bbc3013a238b5` |
+| `System32\kernel32.dll` | `eedcab219f45b452529f053c300a8d869bcd5890f7bf7565432c3a59a0d0508e` |
+| `System32\KernelBase.dll` | `a3799415d371e76d12f1c26752cf948ea296bc666887324155e250300df54c39` |
 | `posix.exe` | `2f5e2a5f8afe60a39afe3e95ae0dc20323d7631ba40d18e898b3360a4c7d9ae8` |
 | `psxrun.exe` | `b78c036e537c7247fe8252a9f87fef24310803e43843a7d706421037f43aa872` |
 | `System32\psxdll.dll` | `33a9763c300d0bfc53e829258c16b6152693cea8adbcad0efaf65c11f791bdf2` |

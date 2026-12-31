@@ -1,7 +1,8 @@
 # Process model of SUA
 
 M1 study. It answers how a program talks to the subsystem server (Q8), how `fork()` works (Q12), and how [signals](#signals),
-[`exec`](#exec), [exit and wait](#exit-and-wait), and [sessions and terminals](#sessions-and-terminals) work.
+[`exec`](#exec), [exit and wait](#exit-and-wait), and [sessions and terminals](#sessions-and-terminals) work, and what happens at a
+[launch from Windows](#launch-from-windows).
 
 **Q8.** Programs use classic LPC ports and share one memory section each with the server. The Windows 8 kernel implements these ports as
 ALPC ports. The two session managers call ALPC directly.
@@ -18,6 +19,7 @@ processes, threads and exit codes.
 | Static | `psxdll.dll` and `psxss.exe` for x64, read at both ends with IDA Pro 9.1. The x86 client was not read. [Hashes](COMPONENTS.md#sha-256) |
 | Dynamic | [`tests/compat/sua-fork`](../../../tests/compat/sua-fork/README.md) on the reference VM, 2026-12-29: `failures=0` on x64 and x86, from inside programs and from outside. Corrected after [Codex's review](../../reviews/M1-RESPONSE.md#step-2-messages-and-fork) |
 | Dynamic | [`tests/compat/sua-process-life`](../../../tests/compat/sua-process-life/README.md) on the reference VM, 2026-12-31: `failures=0` on x64 and x86, for signals, `exec`, exit and sessions |
+| Dynamic | [`tests/compat/sua-launch`](../../../tests/compat/sua-launch/README.md) on the reference VM, 2026-12-31: `failures=0` on x64 and x86, for the start from Windows |
 
 "Static" means OBSERVED in the code of this one build. "Tested" means that a program or the outside view showed it too.
 
@@ -243,7 +245,7 @@ A session and a process group exist only as numbers in the server's records. The
 | Orphaned group | If it has a stopped member when it becomes orphaned, it gets `SIGHUP` and `SIGCONT`. The handler for `SIGCONT` ran first | Tested |
 | `SIGTSTP`, `SIGTTIN`, `SIGTTOU` in an orphaned group | Dropped if the default action would stop the process. **For the leader of an orphaned group they are dropped even if it has a handler**, whether or not it leads the session. Other members, and the leader of a group that is not orphaned, run their handler | Static for all three. Tested for `SIGTSTP`: a session leader, another leader of an orphaned group, a leader whose group is not orphaned, and an ordinary member |
 
-**Two programs connect a session to Windows** (all static):
+**Two programs connect a session to Windows** (static, and the exit codes were tested):
 
 - **`posix.exe`** serves one console. It draws the output, reads the keyboard, and turns Windows console events into signals:
   Control-C becomes `SIGINT`. Control-Break also does, if the terminal has the setting for that, and otherwise becomes input or
@@ -252,8 +254,52 @@ A session and a process group exist only as numbers in the server's records. The
 - **`psxrun.exe`** starts a program without a console and then exits with 0, without waiting. So its caller never learns the
   result. If it runs as a service, it stays, and sends `SIGTERM` when the service is stopped.
 
+## Launch from Windows
+
+A Windows program starts a SUA program like any other, with `CreateProcess`. What it gets is not that program.
+
+```mermaid
+sequenceDiagram
+    participant W as Windows program
+    participant C as posix.exe
+    participant S as psxss.exe
+    participant L as loginenv
+    participant P as POSIX program
+    W->>W: CreateProcess finds subsystem 7 in the image
+    W->>C: starts posix.exe /P path /C command
+    Note over W: the caller holds this process
+    C->>S: connect to TTYPORT, new session,<br/>first command is /bin/loginenv
+    S->>L: create the first NT process of the session
+    L->>P: exec: new NT process, same POSIX process ID
+    P->>S: exit or death by a signal
+    S-->>C: session has ended, with the exit status
+    C-->>W: posix.exe exits
+```
+
+| Property | `CreateProcess` with the program | `psxrun.exe` | Evidence |
+| --- | --- | --- | --- |
+| Process that the caller gets | `posix.exe` | `psxrun.exe` | Tested |
+| How long it runs | Until the session leader ends | Until the program has started | Rule static. Tested: `posix.exe` still ran two seconds after the program had reported, and ended after the program. `psxrun.exe` had ended while the program still ran |
+| Exit code after `exit(7)` | 7 | 0 | Tested |
+| Exit code after `SIGTERM` | **0, the same as success** | Not tested. Always 0 | Tested, `psxrun.exe` static |
+| NT exit code of the program itself | 7, or 15 for `SIGTERM` | 7 | Tested |
+| First command | `/bin/loginenv`. It becomes the program with `exec` (INFERRED) | The program | Static, except `exec`. The recorded NT parent agrees: it has ended in the first case, and is `psxrun.exe` in the second (tested). It does not show who created the process |
+| Standard input is a terminal | Yes, even if the caller has no console window | No | Tested |
+| POSIX parent ID, process group | 1, leader of its own group | The same | Tested |
+| Current directory, arguments with spaces | Passed on | Passed on | Tested |
+
+- **The server creates the process, not the caller.** It uses `RtlCreateUserProcess`, accepts only images with subsystem 7 for x64 or
+  x86, and makes the API port the exception port. All of this is static. It names the session manager as the NT parent (static, and the
+  recorded parent was tested for `psxrun.exe`).
+- **An unknown process can also join.** If a process that the server did not create connects to the API port, the server accepts it as
+  a mixed-mode program and tells its client DLL to start `posix.exe` for the console (static, not tested). This is the path during start that
+  [RUNTIME.md](RUNTIME.md#layers) mentions.
+- The start of the server itself is in [DEPENDENCIES.md](DEPENDENCIES.md#session-manager-and-start).
+
 ## What this means for PIF
 
+- **A Windows caller cannot tell death by a signal from success.** A PIF launcher can do better, but then differs from SUA. That is a
+  decision for the compatibility baseline.
 - **The server owns the relationships.** Process IDs, parents, signal state and open files of all processes are records in
   `psxss.exe`. NT provides memory, threads, handles and files. The same split fits a design with a server (candidate C).
 - **Cloning the address space depends on one undocumented call.** Whether it works on Windows 11 for a process outside a
@@ -284,4 +330,4 @@ A session and a process group exist only as numbers in the server's records. The
 - Not tested: which connect call ran, the timeout and its `EAGAIN`, `ForkWait`, `fork` while a signal is pending, mixed-mode programs.
 - The hidden thread was counted, not traced.
 - Not tested for signals and sessions: programs with several threads, timers other than `alarm`, permissions between users, set-id
-  programs, a console with `posix.exe`, and `psxrun.exe` as a service.
+  programs, keys and output in a console with `posix.exe`, and `psxrun.exe` as a service.

@@ -1,0 +1,38 @@
+CreateProcess, exit(7), the caller gets a process that runs: posix.exe
+CreateProcess, exit(7), its command line: WINDOWS\posix.exe /P PROGRAM /C "PROGRAM" UNIX one exit "two words" last
+CreateProcess, exit(7), the program runs in this process: no
+CreateProcess, exit(7), the recorded NT parent of the program: a process that has ended
+CreateProcess, exit(7), while the program runs the caller sees: a running process
+CreateProcess, exit(7), NT exit code of the program: 7
+CreateProcess, exit(7), exit code for the caller: 7
+CreateProcess, exit(7), inside, standard input is a terminal: yes
+CreateProcess, exit(7), inside, leads its process group: yes
+CreateProcess, exit(7), inside, process ID is odd: yes
+CreateProcess, exit(7), inside, parent ID: 1
+CreateProcess, exit(7), inside, starts in the directory of the caller: yes
+CreateProcess, exit(7), inside, test arguments: 2 [two words] [last]
+CreateProcess, SIGTERM, the caller gets a process that runs: posix.exe
+CreateProcess, SIGTERM, its command line: WINDOWS\posix.exe /P PROGRAM /C "PROGRAM" UNIX two signal "two words" last
+CreateProcess, SIGTERM, the program runs in this process: no
+CreateProcess, SIGTERM, the recorded NT parent of the program: a process that has ended
+CreateProcess, SIGTERM, while the program runs the caller sees: a running process
+CreateProcess, SIGTERM, NT exit code of the program: 15
+CreateProcess, SIGTERM, exit code for the caller: 0
+CreateProcess, SIGTERM, inside, standard input is a terminal: yes
+CreateProcess, SIGTERM, inside, leads its process group: yes
+CreateProcess, SIGTERM, inside, process ID is odd: yes
+CreateProcess, SIGTERM, inside, parent ID: 1
+CreateProcess, SIGTERM, inside, starts in the directory of the caller: yes
+CreateProcess, SIGTERM, inside, test arguments: 2 [two words] [last]
+psxrun, exit(7), the caller gets a process that runs: psxrun.exe
+psxrun, exit(7), the program runs in this process: no
+psxrun, exit(7), the recorded NT parent of the program: the process that the caller got
+psxrun, exit(7), while the program runs the caller sees: the end, exit code 0
+psxrun, exit(7), NT exit code of the program: 7
+psxrun, exit(7), exit code for the caller: 0
+psxrun, exit(7), inside, standard input is a terminal: no
+psxrun, exit(7), inside, leads its process group: yes
+psxrun, exit(7), inside, process ID is odd: yes
+psxrun, exit(7), inside, parent ID: 1
+psxrun, exit(7), inside, starts in the directory of the caller: yes
+psxrun, exit(7), inside, test arguments: 2 [two words] [last]

@@ -1,0 +1,2 @@
+OBS process ID is odd: yes
+OBS leads its process group: no
