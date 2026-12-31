@@ -1,10 +1,10 @@
 # Registration and program start on Windows 11
 
-M2, steps 1 to 3. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+M2, steps 1 to 4. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
 through it? SUA on Windows 8 is the reference.
 
 "Static" means OBSERVED in the code of one build. "Tested" means that a program showed it on this build. Step 1 only read code. Step 2
-tested the [start of a program](#tested-start), and step 3 a [handoff through a server](#tested-handoff). **No setting of Windows was changed.**
+tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), and step 4 [`fork`](#tested-fork). **No setting of Windows was changed.**
 
 ## Result
 
@@ -18,7 +18,7 @@ tested the [start of a program](#tested-start), and step 3 a [handoff through a 
 Three things need separate proof for candidate A:
 
 - that a server under another name really registers: **open**,
-- that a program with subsystem 7 really runs: **shown for a tiny program**, also with data passed through a [test server](#tested-handoff),
+- that a program with subsystem 7 really runs: **shown for a tiny program**, also with data passed through a [test server](#tested-handoff) and with [`fork`](#tested-fork),
 - **that Windows passes such a program to the server.** This is open, and no general way was found. A registration alone does not give it.
 
 ## Files
@@ -178,8 +178,36 @@ left. After each launch, the server returned to the number of handles that it ha
 **For PIF:** the roles of `posix.exe`, `psxss.exe` and a program can exist on Windows 11 without a registration, as ordinary processes of one user. The
 Session Manager was not needed for this (tested only for this small exchange).
 
-**What it does not show:** a start by an unchanged Windows program, a registered subsystem, a server for several users, a terminal, `fork` or signals.
+**What it does not show:** a start by an unchanged Windows program, a registered subsystem, a server for several users, a terminal or signals.
 The launcher is an intermediate step and not the goal.
+
+### Tested fork
+
+SUA builds `fork` on [`RtlCloneUserProcess`](../interix/PROCESS-MODEL.md#fork). The test [`subsystem7-fork`](../../../tests/native/subsystem7-fork/README.md) uses
+the same call in the same way: the new process starts suspended, inherits the handles, and is resumed by another process.
+
+**The call still works on this build (tested).**
+
+| Question | Result |
+| --- | --- |
+| Do both processes go on? | Yes. The call returns 0 in the parent and 0x129, `STATUS_PROCESS_CLONED`, in the child. SUA checks for the same number (static) |
+| Is their memory separate? | Yes, for static data, stack, pages and a heap. The child finds the old values, and later changes stay in the process that made them |
+| Can memory be shared on purpose? | Yes, with a mapped section whose view is marked for sharing |
+| Do inherited pipes work? | Yes, in both directions, also the notice that the other side has closed its end |
+| Can it be repeated and nested? | Yes: 20 forks by one program without a lost handle, and a fork by the child |
+| Can the child outlive its parent? | Yes. After the parent had ended, the child still received a new number, returned it, and ended with an exit code from it |
+
+**The number 7 is not needed for this.** The same program with subsystem 1 gave the same results. So `fork` alone is no argument for or against a
+real subsystem.
+
+**The suspended start matters.** In a copy of the test without it, the child sometimes ended before the test had looked at it. A server that
+has to know every process must register the child before it runs, as SUA does.
+
+**For PIF:** the largest single gap from the [M1 report](../../milestones/M1-REPORT.md) has a working call on this build. The call stays undocumented, so a
+later build can change or remove it.
+
+**What it does not show:** a program with several threads, a C library or other DLLs, open files and their shared position, a server that
+keeps track of the child, signals, and programs built with control-flow protection or shadow stacks.
 
 ## Ways to start a POSIX program
 
@@ -203,6 +231,7 @@ only for names that are listed. A general way was not found. This says nothing a
 - **Whether an unchanged Windows program can start a POSIX program through PIF at all.** Windows 8 did this in `CreateProcess`. A starter of
   PIF does not answer it, so it stays a question of its own in M2.
 - Whether the buffer protection of the compiler works in a program with subsystem 7.
+- Whether `fork` still works with several threads, a C library and the other protections of the compiler.
 - Whether way 3 really works for a program with subsystem 7. A test changes the registry, so it needs the owner's approval.
 - Whether a server under another name really starts and registers. A test changes the Session Manager's configuration, so it needs a
   disposable Windows 11 machine and the owner's approval.
@@ -214,8 +243,8 @@ only for names that are listed. A general way was not found. This says nothing a
 
 Three directions are open. The owner decides.
 
-1. **On this computer, without changing settings:** `fork`, interruption and faults, from the
-   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone), with programs of subsystem 7.
+1. **On this computer, without changing settings:** interrupt a waiting thread and receive a fault, from the
+   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone), with programs of subsystem 7. Signals need both. `fork` is [done](#tested-fork).
 2. **On this computer, by reading code:** how an unchanged Windows program could reach PIF. So far, only way 3 is known.
 3. **On a disposable Windows 11 machine:** the registration of a server under another name, in the list `Optional`, and way 3. This changes
    settings of Windows, so it needs the owner's approval.

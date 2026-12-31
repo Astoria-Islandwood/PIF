@@ -22,7 +22,7 @@ about whether an undocumented call still works on Windows 11. That is a question
 | --- | --- | --- | --- |
 | **Being an environment subsystem** | Start by the Session Manager, registration for image type 7 with `RtlConnectToSm` | A value, two lists and a security policy are described. The registration call is not. [Windows 11 drops the entry `Posix`](#windows-11-compared-with-windows-8) | Decides candidate A (Q9) |
 | **Starting a subsystem program from Windows** | `CreateProcess` recognizes the image type and starts `posix.exe` | No interface found to add such a handler. The code for POSIX is gone in Windows 11 | Programs need a launcher, or an ordinary Windows image type |
-| **`fork`** | `RtlCloneUserProcess` | None found | The largest single gap for candidates B and C |
+| **`fork`** | `RtlCloneUserProcess` | None found | The largest single gap for candidates B and C. The call [works on Windows 11](../windows11/SUBSYSTEM-ENTRY.md#tested-fork), build 26300 |
 | **Faults delivered to a server** | Exception port of the process | None found. Only debuggers are documented | A handler inside the process, or a debugger, or an undocumented call |
 | **A token for any user without a password** | `NtCreateToken` | None found. `LsaLogonUser` has S4U logons with conditions | Set-id programs, `setuid`, `cron` |
 | **Reading the user database directly** | `samlib.dll` | None found for the DLL. Documented functions cover common queries | Replaceable in part (INFERRED) |

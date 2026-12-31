@@ -56,10 +56,15 @@ M2, step 3 is accepted by the owner on 2026-12-31. The test [`subsystem7-handoff
 unchanged Windows program is still open. The first review found two gaps in the test (M2-HANDOFF-01 and -02). Both are corrected, and the
 re-check closed them and recommended acceptance.
 
+M2, step 4 is accepted by the owner on 2026-12-31. The test [`subsystem7-fork`](../tests/native/subsystem7-fork/README.md) passed on the host. **A tiny program with
+subsystem 7 can `fork` on Windows 11 build 26300 with the call that SUA used.** Parent and child have separate memory and share inherited pipes. Several
+threads, a C library, files and signals are open. The first review found that one case proved too little (M2-FORK-01). It is corrected, and the
+re-check closed it and recommended acceptance.
+
 ## Next tasks
 
-1. M2, step 4: a small test of `fork` with a program of subsystem 7, the first of three
-   [directions](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). The owner chose it on 2026-12-31. M2 asks how
+1. M2, step 5: a small test that interrupts a waiting thread in a program of subsystem 7. The owner chose it on 2026-12-31. Receiving a fault follows as a
+   [separate test](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
@@ -484,3 +489,20 @@ now counted before it. M2-HANDOFF-02: the server took every failed read for a cl
 **Lessons.** Take a starting value before the first action, not after it, and measure what Windows itself adds. An error is a good end only if it is the expected one.
 A line about a failure needs enough detail to tell it from another one: "wrote nothing" was also true for a crash. A test on the owner's computer also
 has to be checked for what it shows on the screen.
+
+### 2026-12-31, eighteenth session: M2, step 4
+
+**Completed.** The owner accepted step 3, and it was pushed. New: `tests/native/subsystem7-fork/`, with the results in
+[SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#tested-fork). No setting, runtime code, public header or decision was changed.
+
+**Tests.** The first complete run passed with values that were written down before it, in PowerShell 7 and later in Windows PowerShell 5.1. Ten more runs gave the same lines.
+Thirteen broken copies failed for the right reason. No process was left, and no window opened.
+
+**What went wrong.** Two broken copies failed at first for another reason than expected, because their result depended on which process was faster. They now fail in the
+same way each time. One of them showed why SUA starts the child suspended.
+
+**Review.** M2-FORK-01, corrected: the test said that the parent ended first, but it only saw that both ended. Now the child gets a new number after the test has seen
+the end of the parent.
+
+**Lessons.** A test of "separate" needs an opposite case. The block that is shared on purpose shows that the method would notice shared memory. A statement about an order
+needs a step that is only possible in that order. Two end states do not show it.

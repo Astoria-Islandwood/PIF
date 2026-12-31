@@ -1,0 +1,28 @@
+program: Windows says subsystem 7. The program says subsystem 7, version 19.90
+
+1. one fork
+the call returned 0x0 in the parent and 0x129 in the child
+Windows says: subsystem 7, suspended 1 time
+the new process is another one, its parent is the caller
+message from parent to child: arrived
+static data: the child finds the old value, later has the change of the child; the parent has the change of the parent
+stack: the child finds the old value, later has the change of the child; the parent has the change of the parent
+pages: the child finds the old value, later has the change of the child; the parent has the change of the parent
+heap: the child finds the old value, later has the change of the child; the parent has the change of the parent
+shared memory: the child finds the change of the parent, later has both changes; the parent has both changes
+exit code of the child: right for the test, right for the parent
+handles of the program: 0 more than before
+
+2. more forks of the same program
+19 of 19 right, with as many handles as before the first
+
+3. the new process forks too
+three generations: right
+
+4. the parent ends first
+the parent has ended, the child is still running
+the child returns a number that was sent after that: right
+memory, and an exit code from the new number: right
+
+24 processes created, 0 left besides the test
+done
