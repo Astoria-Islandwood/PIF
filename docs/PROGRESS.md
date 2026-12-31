@@ -39,16 +39,22 @@ M1, last step is written. Codex confirmed the main finding and reported five poi
 recommended accepting M1. The step covers the [M1 report](milestones/M1-REPORT.md), the rest of
 [DEPENDENCIES.md](research/interix/DEPENDENCIES.md), and the [launch from Windows](research/interix/PROCESS-MODEL.md#launch-from-windows)
 with the test [`sua-launch`](../tests/compat/sua-launch/README.md). **The code of Windows 11 build 26300 drops a subsystem named `Posix`,
-and its `CreateProcess` has no case for POSIX programs.** This was read, not tested, and matters for candidate A.
+and its `CreateProcess` has no case for POSIX programs.** The first part was only read. The second was tested later, in M2. Both matter for
+candidate A.
 
-M2, step 1 is written: [registration and program start on Windows 11](research/windows11/SUBSYSTEM-ENTRY.md). It read code only.
-**A server under a name other than `Posix` could get past the name check, but its registration is unproven. The start of programs is
-closed in `CreateProcess`, but not in the parts of the kernel that were read.** Registration does not repair the start. The first
-review asked for softer wording on registration, which is done. The owner accepted the step on 2026-12-31.
+M2, step 1 is accepted by the owner on 2026-12-31: [registration and program start on Windows 11](research/windows11/SUBSYSTEM-ENTRY.md),
+read in the code. A server under a name other than `Posix` could get past the name check, but its registration is unproven.
+
+M2, step 2 is accepted by the owner on 2026-12-31. The test [`subsystem7-launch`](../tests/native/subsystem7-launch/README.md) passed on the host.
+**A tiny program with subsystem 7 runs on Windows 11 build 26300 if a native call starts it. `CreateProcess` refuses it with error 129.**
+How Windows can pass such a program to PIF is still open. The first review asked for a sharper line between tested and inferred on the
+security cookie, and for four more programs. The second found that the test could pass with a program of the wrong version (M2-LAUNCH-01).
+All of this is corrected, and the review recommended acceptance.
 
 ## Next tasks
 
-1. M2, step 2: test whether a program with subsystem 7 starts below `CreateProcess`. M2 asks how
+1. M2, [step 3](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step): a launcher, a test server and a POSIX program that exchange data.
+   The owner approved it on 2026-12-31. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
@@ -440,3 +446,17 @@ header or decision was changed.
 subsystem number. It does so once, for standard handles. The review found that the text stated the registration as a fact, although only code was read.
 
 **Lesson.** Check each statement about the original against its file, also when it seems obvious.
+
+### 2026-12-31, sixteenth session: M2, step 2
+
+**Completed.** New: `tests/native/subsystem7-launch/`. It starts tiny programs with `CreateProcess` and with a native call. The results are in
+[SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#tested-start). No setting, runtime code, public header or decision was changed.
+
+**Tests.** Each form that is described as passed did so in every complete run. The present form passed three times, once in
+Windows PowerShell 5.1. The new `Test-LaunchRunner.ps1` runs seven broken copies, and each failed for the right reason. No process was left.
+
+**What went wrong.** The first run failed: the programs with subsystem 7 ended with `0xC000007B`. The reading of step 1 had missed a rule in `ntdll.dll` about
+security cookies. The first guess at the cause, the required Windows version, was wrong too. Changing one header field at a time found the real one.
+
+**Lesson.** "No obstacle found" in code is not a test. When a new program type fails, first check whether an ordinary one with the same header fails too.
+Results of one-time copies belong in the test before the text relies on them. A test has to check its own inputs: the headers were printed, not compared.

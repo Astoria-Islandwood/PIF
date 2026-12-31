@@ -1,0 +1,12 @@
+console: subsystem 3, version 6.0, cookie none
+console-10.0: subsystem 3, version 10.0, cookie none
+native: subsystem 1, version 6.0, cookie none
+posix: subsystem 7, version 6.0, cookie none
+posix-6.2: subsystem 7, version 6.2, cookie none
+posix-6.2-empty: subsystem 7, version 6.2, cookie empty
+posix-6.2-cookie: subsystem 7, version 6.2, cookie set
+posix-6.3: subsystem 7, version 6.3, cookie none
+posix-6.3-empty: subsystem 7, version 6.3, cookie empty
+posix-6.3-cookie: subsystem 7, version 6.3, cookie set
+posix-default: subsystem 7, version 19.90, cookie none
+posix-default-cookie: subsystem 7, version 19.90, cookie set

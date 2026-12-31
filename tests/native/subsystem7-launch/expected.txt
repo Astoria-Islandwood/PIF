@@ -1,0 +1,27 @@
+console, CreateProcess: 1 created, exit code 0x500303
+console, native call: 1 created, subsystem 3, exit code 0x500303
+console-10.0, CreateProcess: 1 created, exit code 0xC000007B
+console-10.0, native call: 1 created, subsystem 3, exit code 0xC000007B
+native, CreateProcess: 1 created, error 129
+native, native call: 1 created, subsystem 1, exit code 0x500100
+posix, CreateProcess: 1 created, error 129
+posix, native call: 1 created, subsystem 7, exit code 0x500700
+posix-6.2, CreateProcess: 1 created, error 129
+posix-6.2, native call: 1 created, subsystem 7, exit code 0x500700
+posix-6.2-empty, CreateProcess: 1 created, error 129
+posix-6.2-empty, native call: 1 created, subsystem 7, exit code 0x500700
+posix-6.2-cookie, CreateProcess: 1 created, error 129
+posix-6.2-cookie, native call: 1 created, subsystem 7, exit code 0x500700
+posix-6.3, CreateProcess: 1 created, error 129
+posix-6.3, native call: 1 created, subsystem 7, exit code 0xC000007B
+posix-6.3-empty, CreateProcess: 1 created, error 129
+posix-6.3-empty, native call: 1 created, subsystem 7, exit code 0xC000007B
+posix-6.3-cookie, CreateProcess: 1 created, error 129
+posix-6.3-cookie, native call: 1 created, subsystem 7, exit code 0x500700
+posix-default, CreateProcess: 1 created, error 129
+posix-default, native call: 1 created, subsystem 7, exit code 0xC000007B
+posix-default-cookie, CreateProcess: 1 created, error 129
+posix-default-cookie, native call: 1 created, subsystem 7, exit code 0x500700
+missing, CreateProcess: 0 created, error 2
+missing, native call: 0 created, status 0xC0000034
+done

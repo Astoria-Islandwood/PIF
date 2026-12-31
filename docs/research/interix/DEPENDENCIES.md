@@ -288,7 +288,7 @@ passes the original command (static and tested). The caller gets the process of 
 
 ### Windows 11 compared with Windows 8
 
-This compares the code of two files. **Nothing was started and no setting was changed.** The host is build 26300, its `smss.exe` has
+This compares the code of two files. **No setting was changed.** Only the row on `CreateProcess` was also tested, later. The host is build 26300, its `smss.exe` has
 version 10.0.26100.10248, like its `KernelBase.dll`. Only the 64-bit files were read, so the row on `CreateProcess` holds for the 64-bit
 code only.
 
@@ -307,7 +307,7 @@ file `en-US\smss.exe.mui` beside it carries that number. A copy of `smss.exe` wi
 | Entries with other names | Kept | Not dropped. The code contains the steps to start and register them, but no test has shown it. See the [M2 study](../windows11/SUBSYSTEM-ENTRY.md#registration) | Static |
 | `PosixSingleInstance` | Read | The name does not appear | Static |
 | Registration of an image type, message number 4 | Present | Present. The [M2 study](../windows11/SUBSYSTEM-ENTRY.md#registration) gives the conditions | Static |
-| `CreateProcess` with subsystem 7 | Starts `posix.exe` | **No such case.** An image that reaches the check with a subsystem other than 2 or 3 leads to error 129. An earlier failure could give another result | Static, checked in the assembly code |
+| `CreateProcess` with subsystem 7 | Starts `posix.exe` | **No such case.** An image that reaches the check with a subsystem other than 2 or 3 leads to error 129. An earlier failure could give another result | [Tested](../windows11/SUBSYSTEM-ENTRY.md#tested-start) for 7 on 2026-12-31, and checked in the assembly code |
 | Registry | `Posix` in both lists | `Required` is `Debug, Windows`, `Optional` is empty | OBSERVED |
 
 So files and registry entries alone could not bring the original subsystem back on this Windows 11 build (INFERRED). The code that drops
