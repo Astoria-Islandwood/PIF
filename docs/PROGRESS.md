@@ -84,14 +84,16 @@ M2, step 9 is accepted by the owner on 2027-01-01 as a research plan: the [plan 
 right after the wait for its registration has succeeded, and asks for a protected process for a server from `Required`.** So PIF is not expected to stay registered on this build (INFERRED). Whether it can is open until the test. The first review confirmed the reading.
 All seven findings, M2-REG-01 to -07, are closed. Nothing was run. The final goal is unchanged.
 
+Data model, group T1 of [ADR-001](decisions/ADR-001-DATA-MODEL.md#result-of-t1), is accepted by the owner on 2027-01-01. The reviews found gaps in the test (T1-01 to -08). The first seven are closed by Codex. T1-08, low, is corrected and was not checked again. The test [`lp64-boundary`](../tests/abi/lp64-boundary/README.md) passed on the host on 2027-01-01. **Code from the installed Clang 20.1.8 with a `long` of 8 bytes and code from MSVC
+with a `long` of 4 exchange data correctly through an interface with fixed widths.** The target needs unwind tables to be turned on, and a stack helper that MSVC does not have. ADR-001 stays Proposed: C++, real programs and cost (T2 to T4) are open. The test does not use subsystem 7.
+
 ## Next tasks
 
 1. M2: the work is paused after step 9. The owner decides about the [registration test](research/windows11/REGISTRATION-TEST-PLAN.md), its machine and the downloads. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
-2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md#proposed-order-of-the-tests) requires may use Clang 20.1.8, which is
-   installed with Visual Studio 2026. Group T1 should come first. It needs no download, and the reviewer recommends it too. The data model (Q10) must be settled before M3
-   fixes any public type. M1 does not depend on it.
+2. Data model: T1 is accepted. Next in the order is [T2](decisions/ADR-001-DATA-MODEL.md#proposed-order-of-the-tests), C++ exceptions. It was not studied yet. The data model (Q10) must be settled before M3
+   fixes any public type.
 
 ## Check again after all milestones
 
@@ -674,3 +676,73 @@ Nothing was run.
 **Third review.** M2-REG-06 and -07 are closed. One wording correction is worked in: the results table now has the same exception as the stop rule for a caller that Windows does not record.
 
 **Lesson.** A result table needs a row for each order in which the events can come, not only for each final state.
+
+### 2027-01-01, twenty-fifth session: data model, group T1
+
+**Completed.** Step 9 was pushed (`9d95500`). The owner approved T1 with the installed Clang. It works as it is, so nothing was installed or removed. New: the test [`lp64-boundary`](../tests/abi/lp64-boundary/README.md) and its
+[result in ADR-001](decisions/ADR-001-DATA-MODEL.md#result-of-t1), which stays Proposed.
+
+**Tests run**
+
+- `Invoke-BoundaryTest.ps1`: passed in PowerShell 7 and in Windows PowerShell 5.1. Four runs each: without and with optimization, the application linked in and in a DLL.
+- `Test-BoundaryRunner.ps1`: passed. 21 broken copies were rejected for the right reason.
+- By hand in `cdb`: a stop in the LP64 code, its source lines, its values with 8 bytes, and the stack through both sides.
+- The older host tests again: `Invoke-HostAbiProbe.ps1` and all six tests with subsystem 7 passed. The programs with subsystem 7 all ended in time.
+
+**What went wrong**
+
+- The first complete run passed, but two cases proved too little. With optimization, Clang had combined the values before the call, so only 3 of 18 registers were in use, and it had removed the large stack frame. Both are stronger now, and the runner checks that the compiler has built what they need.
+- My build script went on after a failed command. It now stops, and a copy that does not compile checks this.
+
+**Lesson.** A test of a compiler has to be read in its output. Correct lines do not show that the optimized code still does what the source says.
+
+**Open.** T2 to T4. A C library, start code and subsystem 7 on the LP64 side.
+
+**First review.** Codex reproduced the result and found five wrong programs that passed, and undefined behaviour in the test. All were reproduced before the correction, and all are right:
+
+| Finding | Correction |
+| --- | --- |
+| T1-01, high: a change before the refusal was not seen, because the value was already there | Every refused value differs from what the receiver has. The test stops if it does not |
+| T1-02, medium: a side could reuse the result of the other | Both results get wrong values before each call |
+| T1-03, medium: the length of a name in the application was not checked | It is compared, and names of 0 and 64 bytes were added |
+| T1-04, medium: only the application got a size that is too large | One list of bad data goes to both receivers. A size of 0 has to be accepted |
+| T1-05, medium: repeated arguments had the same values | Each argument has its own value |
+| T1-06, medium: signed overflow, and calls through wrong function types | Unsigned arithmetic. Assembler code fills the upper bits |
+
+**Found while correcting.** A side that called itself, a callback that was not called, and shared code built by the wrong compiler would also have passed. 256 generated programs with one small change each then showed one more gap, a name with one byte too many. All are closed and have broken copies, now 36. The checker takes about 35 seconds
+in place of four minutes: `Start-Process` needed more than a second for each start.
+
+**Tests run.** The test passed in PowerShell 7 and 5.1, in all four forms. The checker passed with all 36 broken copies. The older host tests passed again: the ABI probe and all six tests with subsystem 7. A build of the Clang side that stops at undefined behaviour passed.
+
+**Lesson.** Changing one line at a time by a script finds gaps that a list made by hand does not. Do this before a review when a test runs in seconds. Input data of a test need different values in every place.
+
+**Second review.** T1-01 to -06 are closed. Codex found one more gap and two statements in the README that said too much. All were reproduced with the old test:
+
+| Finding | Correction |
+| --- | --- |
+| T1-07, medium: the highest bit of `mode`, lost in the backend when sending or in the application when receiving, was not seen | 1000 sets of random values in each direction, and two bit patterns in the fixed cases |
+| A zero byte written after a short name was not seen | The rest of the room has to stay as it was. The first name fills it. Each length from 0 to 64 is tried |
+| The runner looked for the 18 registers in the whole listing | It looks only at `hold`, which saves all 18. An old broken copy had "used" 6, but 5 of them in other functions |
+| ADR-001 said more about errors than was tested | It names the tested inputs and the comparison with the copies |
+
+**Found while correcting.** `mode` was one case of a wider gap: many bits were the same in all good data. A build in which one bit can be forced to 0 or 1 showed 713 of 3392 such faults that the test missed, also in the nanoseconds, the versions, the reserved members and the length of a name. Now 202 are left,
+all in senders and in bits that are the same in every valid message. Ten broken copies are new, now 46. The old test had accepted all ten.
+
+**Tests run.** The test passed in PowerShell 7 and 5.1, the checker with all 46 broken copies, and the build that stops at undefined behaviour. The ABI probe and all six tests with subsystem 7 passed again.
+
+**Lesson.** Changing the code is not enough to look for gaps. The data need the same: every bit that can be used has to be 0 once and 1 once.
+
+**Third review.** T1-07 is closed. Codex recommends accepting T1 and keeping ADR-001 Proposed. One finding is new, and was reproduced:
+
+| Finding | Correction |
+| --- | --- |
+| T1-08, low: the backend with 32-bit seconds got only the two limits as good data, so a wrong lowest bit in the first time was not seen | 42 s with 43 s, the limits in both places and 1000 random pairs. Both stored values are compared |
+
+**Found while correcting.** My fault build had left this receiver out. With it, the old test missed 190 of 384 more faults, also in the check of the range: a check of only the lower 40 bits passed. Now each wrong bit from 31 to 63 is tried, and none of the 384 is missed. In all, 202 of 3776 are left, the same as before.
+Four broken copies are new, now 50. The old test had accepted three of them.
+
+**Tests run.** The test passed in PowerShell 7 and 5.1, the checker with all 50 broken copies, and the build that stops at undefined behaviour. The ABI probe and all six tests with subsystem 7 passed again.
+
+**Lesson.** A search for gaps has to cover every receiver of the test. List them first.
+
+**Accepted.** The owner accepted T1 on 2027-01-01 and asked for a study of T2 without tests. ADR-001 stays Proposed.

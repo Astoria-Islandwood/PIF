@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | **Proposed.** [Reviewed by Codex](../research/codex/ABI-REVIEW.md), which advises keeping it Proposed until the tests below are done. Needs the project owner's approval |
+| **Status** | **Proposed.** [Reviewed by Codex](../research/codex/ABI-REVIEW.md), which advises keeping it Proposed until the tests below are done. [Group T1](#result-of-t1) passed and is accepted. T2 to T4 are open. Needs the project owner's approval |
 | **Date** | 2026-12-28 |
 | **Question** | Q10 in the [question register](../research/QUESTIONS.md) |
 | **Evidence** | [DATA-MODEL.md](../research/posix/DATA-MODEL.md), [HISTORICAL-ABI.md](../research/interix/HISTORICAL-ABI.md) |
@@ -36,7 +36,7 @@ which the headers do not support unchanged.
 
 | Criterion | A. LLP64 | B. Clang LP64 target | C. Dual ABI |
 | --- | --- | --- | --- |
-| Works with installed tools | Yes | Not tested. Clang 20.1.8 is installed since December 2026 | Backend yes, application side not tested |
+| Works with installed tools | Yes | Objects and boundary calls yes, [tested](#result-of-t1). C library, start code and C++ not tested | Same as B, and the backend yes |
 | UNIX source that assumes LP64 | Must be patched. Failures can be silent | Compiles with the expected widths | Same as B |
 | POSIX.1-2024 environments on x64 | Matches none | Widths can match `LP64_OFF64` | Widths can match `LP64_OFF64` |
 | Use of Windows headers and DLLs | Direct | Difficult in application code | Direct in the backend only |
@@ -96,16 +96,15 @@ These rules must be written out in full before any boundary call is defined:
 | Build a small text tool, an archiver and a process-heavy tool under LLP64 and LP64, and count patches and failures | How large is the benefit of LP64? | LLP64 needs few patches |
 | Measure direct calls, conversion alone and whole file operations, against a budget agreed beforehand | Is the split affordable? | The cost dominates common calls |
 
-The tests that involve LP64 code need a Clang compiler. Clang 20.1.8 came with Visual Studio 2026. Its use for these tests needs the owner's
-approval. Of the [targets for Windows](../research/posix/DATA-MODEL.md#clang-targets-for-windows) that were checked, one gives LP64.
+The tests that involve LP64 code need a Clang compiler. Clang 20.1.8 came with Visual Studio 2026. The owner approved its use for T1 on 2027-01-01. Of the [targets for Windows](../research/posix/DATA-MODEL.md#clang-targets-for-windows) that were checked, one gives LP64.
 
 ### Proposed order of the tests
 
-Proposed on 2027-01-01. Nothing was run. All groups can run on the host without a change of its settings.
+Proposed on 2027-01-01. T1 is done, the others were not started. All groups can run on the host without a change of its settings.
 
 | Group | Tests of the table | Needs | What it decides |
 | --- | --- | --- | --- |
-| **T1. Objects and boundary** | The first four | Permission to use Clang. Only own code, no download | Whether this Clang target and MSVC exchange data reliably. **First, because the other groups depend on it** |
+| **T1. Objects and boundary** | The first four | Done, with own code and the installed Clang | Whether this Clang target and MSVC exchange data reliably. **First, because the other groups depend on it** |
 | **T2. C++** | Unwinding | T1 | Whether C++ programs are practical |
 | **T3. Real programs** | The three tools | Permission to download their sources, and a check of their licences. The LP64 side also has **no C library yet**, so at first only compiling and counting patches is possible. Running them needs a small library, or M3 | Whether LP64 is worth the work |
 | **T4. Cost** | The measurements | T1, and a budget that is agreed beforehand | Whether the split is affordable |
@@ -115,6 +114,20 @@ T1 alone cannot accept this ADR, and a single failure in it cannot reject LP64:
 - Only one Clang target gives LP64 here. A failure is first a result about **this target and this version**, and its cause has to be found.
 - The variadic calls are a diagnostic. [The boundary](#boundary-contract) does not use them, so their failure does not count against the proposal.
 - Option A, the fallback, is proposed only if fixed calls or the conversion of values cannot be made reliable, and no other practical way to build the LP64 side is found.
+
+### Result of T1
+
+**All four tests of this group passed on 2027-01-01** (OBSERVED, one computer, Clang 20.1.8 and MSVC of Visual Studio 2026). The test is [`lp64-boundary`](../../tests/abi/lp64-boundary/README.md).
+Three reviews found wrong programs that it accepted. The test is corrected, and the results are the same.
+
+| Question | Result |
+| --- | --- |
+| Does the target produce usable Windows objects? | Yes. The linker of MSVC joins them into a program and into a DLL, and a Windows debugger shows names, lines and values. The target needs [three things](../../tests/abi/lp64-boundary/README.md#what-the-lp64-target-needs) that PIF would have to supply or set |
+| Do the calling conventions agree? | Yes, for all tested fixed calls, structures, results and callbacks in both directions, with and without optimization. The variadic calls worked too, but stay outside the boundary |
+| Is the conversion correct? | Yes, for negative and large times and for sizes above 4 GiB. A copy of the bytes in place of a conversion gave wrong nanoseconds |
+| Are errors refused without a partial change? | Both sides rejected the tested invalid inputs, and the stored data matched the copies made before each call. Each side checks everything before it changes anything |
+
+So nothing in T1 speaks against options B and C. It does not show that LP64 is worth its cost, or that C++, a C library or a program with subsystem 7 works with this target. **The status stays Proposed.**
 
 ## Questions and the reviewer's answers
 

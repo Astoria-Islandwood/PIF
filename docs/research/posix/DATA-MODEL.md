@@ -109,7 +109,8 @@ These follow from the measurements. How often they occur in real software is UNK
 
 Checked with the front end of Clang 20.1.8, through the `clang-tidy` that comes with Visual Studio. No Clang
 compiler was installed then, so nothing was compiled, linked or run. The compiler, also 20.1.8, is installed now. Its built-in macros give the same sizes for the
-three Windows targets (OBSERVED on 2027-01-01). Still nothing was compiled.
+three Windows targets (OBSERVED on 2027-01-01). Code for `x86_64-pc-windows-cygnus` was compiled and run later the same day, in the
+[boundary test](../../../tests/abi/lp64-boundary/README.md).
 
 | Target | `long` | `wchar_t` | `long double` | `va_list` | Default calls | Macros |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -121,7 +122,8 @@ three Windows targets (OBSERVED on 2027-01-01). Still nothing was compiled.
 An LP64 target for Windows therefore exists in a current compiler (OBSERVED). It does not match MSVC in two ways:
 `long double` has 16 bytes, and `va_list` has the size used by UNIX targets although the default calls are
 Microsoft's. The review also found that its `va_list` is not the type Microsoft code uses, so one can never be passed
-to the other. Whether variadic calls between it and MSVC code work is UNKNOWN and must be tested first.
+to the other. Variadic calls between it and MSVC code worked in the [boundary test](../../../tests/abi/lp64-boundary/README.md), with seven
+arguments of integer, floating-point and pointer types (OBSERVED).
 
 ## Limits
 

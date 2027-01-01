@@ -1,0 +1,113 @@
+the application is in {module}
+application: long 8, pointer 8, size_t 8, time 8, file size 8
+backend: long 4, pointer 8, size_t 8, time 8, file size 8
+shared calls: long 8, Clang in the application; long 4, MSVC in the backend
+
+1. fixed calls, 1000 sets of values
+numbers: to the application right, to the backend right
+numbers in another order: to the application right, to the backend right
+structures: to the application right, to the backend right
+structures in another order: to the application right, to the backend right
+results: to the application right, to the backend right
+number of calls that arrive: to the application right, to the backend right
+narrow values under other upper bits: widened by the application right, by the backend right
+calls that go back and forth: 16 in the application, 15 in the backend, right
+registers that a callee keeps: 0x0 lost by the application. Its values after a call that destroys the others: right
+registers that a callee keeps: 0x0 lost by the backend. Its values after a call that destroys the others: right
+a frame of 200000 bytes on a new stack: right
+
+2. what a debugger can see
+frame 0: on_trace in boundarytest.c: right
+frame 1: application_trace in application.c: right
+frame 2: call_trace in boundarytest.c: right
+struct application_time: 16 bytes, seconds 8 at 0, nanoseconds 8 at 8
+
+3. times and sizes, with filled padding
+1000 statuses of random values: to the backend right, to the application right
+4294967297 bytes, -1 s 1 ns, 2147483648 s 999999999 ns: to the backend right, to the application right
+6000000000 bytes, 2147483648 s 999999999 ns, -1 s 1 ns: to the backend right, to the application right
+0 bytes, 0 s 0 ns, 1 s 0 ns: to the backend right, to the application right
+9223372036854775807 bytes, -9223372036854775808 s 0 ns, 9223372036854775807 s 999999999 ns: to the backend right, to the application right
+the 16 bytes of the time -1 s 1 ns copied without conversion: -1 s 0xA5A5A5A500000001 ns
+
+4. refusals
+a name of 64 bytes: to the backend right, to the application right
+a name with letters beyond ASCII: to the backend right, to the application right
+a name of 0 bytes: to the backend right, to the application right
+names of each length from 64 to 1 bytes: to the backend right, to the application right
+the application is opened with
+  version 0: unknown version, stopped by the sender, nothing changed
+  version 2: unknown version, stopped by the sender, nothing changed
+  a backend of version 2: unknown version, stopped by the sender, nothing changed
+  a backend with a smaller table: unknown version, stopped by the sender, nothing changed
+  each wrong bit in a version or in the size of the table: right
+from the application to the backend, passed as they are:
+  version 0: unknown version, refused by the receiver, nothing changed
+  version 2: unknown version, refused by the receiver, nothing changed
+  size 9223372036854775808: value, refused by the receiver, nothing changed
+  size 18446744073709551615: value, refused by the receiver, nothing changed
+  -1 ns in the first time: value, refused by the receiver, nothing changed
+  -1 ns in the second time: value, refused by the receiver, nothing changed
+  1000000000 ns in the first time: value, refused by the receiver, nothing changed
+  1000000000 ns in the second time: value, refused by the receiver, nothing changed
+  a reserved member of the first time: reserved member, refused by the receiver, nothing changed
+  a reserved member of the second time: reserved member, refused by the receiver, nothing changed
+  each wrong bit in a version, a reserved member or the nanoseconds: right
+  the same without an error: right
+  a name with a zero byte: text, refused by the receiver, nothing changed
+  a name that ends with a zero byte: text, refused by the receiver, nothing changed
+  a name that starts with a zero byte: text, refused by the receiver, nothing changed
+  a name that is not UTF-8: text, refused by the receiver, nothing changed
+  a name of 65 bytes: value, refused by the receiver, nothing changed
+  a name of 4294967298 bytes: value, refused by the receiver, nothing changed
+  names of 2 bytes with one more bit in the length: right
+from the backend to the application, passed as they are:
+  version 0: unknown version, refused by the receiver, nothing changed
+  version 2: unknown version, refused by the receiver, nothing changed
+  size 9223372036854775808: value, refused by the receiver, nothing changed
+  size 18446744073709551615: value, refused by the receiver, nothing changed
+  -1 ns in the first time: value, refused by the receiver, nothing changed
+  -1 ns in the second time: value, refused by the receiver, nothing changed
+  1000000000 ns in the first time: value, refused by the receiver, nothing changed
+  1000000000 ns in the second time: value, refused by the receiver, nothing changed
+  a reserved member of the first time: reserved member, refused by the receiver, nothing changed
+  a reserved member of the second time: reserved member, refused by the receiver, nothing changed
+  each wrong bit in a version, a reserved member or the nanoseconds: right
+  the same without an error: right
+  a name with a zero byte: text, refused by the receiver, nothing changed
+  a name that ends with a zero byte: text, refused by the receiver, nothing changed
+  a name that starts with a zero byte: text, refused by the receiver, nothing changed
+  a name of 65 bytes: value, refused by the receiver, nothing changed
+  a name of 4294967298 bytes: value, refused by the receiver, nothing changed
+  names of 2 bytes with one more bit in the length: right
+  a name of the backend with a zero character: text, refused by the receiver, nothing changed
+from the application to the backend, as numbers of the application:
+  size -1: value, stopped by the sender, nothing changed
+  size -9223372036854775808: value, stopped by the sender, nothing changed
+  -1 ns in the first time: value, stopped by the sender, nothing changed
+  -1 ns in the second time: value, stopped by the sender, nothing changed
+  1000000000 ns in the first time: value, stopped by the sender, nothing changed
+  1000000000 ns in the second time: value, stopped by the sender, nothing changed
+  4294967297 ns in the first time: value, stopped by the sender, nothing changed
+  4294967297 ns in the second time: value, stopped by the sender, nothing changed
+  the same without an error: right
+from the backend to the application, as numbers of the backend:
+  size -1: value, stopped by the sender, nothing changed
+  size -9223372036854775808: value, stopped by the sender, nothing changed
+  -1 ns in the first time: value, stopped by the sender, nothing changed
+  -1 ns in the second time: value, stopped by the sender, nothing changed
+  1000000000 ns in the first time: value, stopped by the sender, nothing changed
+  1000000000 ns in the second time: value, stopped by the sender, nothing changed
+  the same without an error: right
+from the application to a backend that keeps seconds in 32 bits:
+  2147483648 s in the first time: value, refused by the receiver, nothing changed
+  2147483648 s in the second time: value, refused by the receiver, nothing changed
+  -2147483649 s in the first time: value, refused by the receiver, nothing changed
+  -2147483649 s in the second time: value, refused by the receiver, nothing changed
+  each wrong bit from 31 to 63 in one of the times: right
+  2147483647 s and -2147483648 s: right
+  -2147483648 s and 2147483647 s: right
+  42 s and 43 s: right
+  1000 pairs of random times in 32 bits: right
+
+done

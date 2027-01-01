@@ -14,7 +14,9 @@ These files measure the data model and ABI of a compiler. The results are explai
 | `check_listing.awk` | Checks that a listing of `abi_calls.c` is complete. Used by the SUA runner |
 | `check_runner.sh`, `Test-HostAbiRunner.ps1` | Check that the SUA runner and the Windows runner notice missing or wrong evidence |
 
-The C code is C89 plus `long long`, which is one of the types under test.
+The folder [`lp64-boundary`](lp64-boundary/README.md) is a test of its own: LP64 code from Clang and LLP64 code from MSVC exchange data.
+
+The C code here is C89 plus `long long`, which is one of the types under test.
 
 ## SUA on the reference system
 
