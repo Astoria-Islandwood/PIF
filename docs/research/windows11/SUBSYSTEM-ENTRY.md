@@ -1,11 +1,12 @@
 # Registration and program start on Windows 11
 
-M2, steps 1 to 6. Date: 2027-01-01. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+M2, steps 1 to 7. Date: 2027-01-01. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
 through it? SUA on Windows 8 is the reference.
 
 "Static" means OBSERVED in the code of one build. "Tested" means that a program showed it on this build. Step 1 only read code. Step 2
 tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), step 4 [`fork`](#tested-fork),
-step 5 the [interruption of a wait](#tested-interruption), and step 6 the [interruption of a thread that computes](#tested-interruption-of-a-thread-that-computes). **No setting of Windows was changed.**
+step 5 the [interruption of a wait](#tested-interruption), step 6 the [interruption of a thread that computes](#tested-interruption-of-a-thread-that-computes), and step 7
+[faults](#tested-faults). **No setting of Windows was changed.**
 
 ## Result
 
@@ -277,6 +278,41 @@ during a loop of short system calls, and in an alertable wait. A system call in 
 **What it does not show:** a second interruption during a handler, interrupted code that holds a lock, a C library, other system calls, AVX-512, and programs built with control-flow
 protection or shadow stacks.
 
+### Tested faults
+
+In SUA, a fault of a program arrives at the server, which turns it into a signal. The server is the [exception port](../interix/PROCESS-MODEL.md#signals) of each program. The test
+[`subsystem7-fault`](../../../tests/native/subsystem7-fault/README.md) asks whether a server on Windows 11 can hear of a fault, let a handler run on the thread that failed, and let the program go on.
+
+| Way | Result on build 26300 | What speaks against it |
+| --- | --- | --- |
+| **Exception port, as in SUA** | **Still in the kernel (static), but an ordinary user may not set it** (tested: `0xC0000061`). Whether it works for a server that may is UNKNOWN | Needs the privilege to act as part of the operating system. Undocumented |
+| Handler in the program, which asks the server | **Works** for a bad memory access, a division by zero and an illegal instruction (tested) | **The server is not asked if the stack pointer is broken**, and Windows ends the program (tested). The server has to believe a program that has just failed |
+| The server is the debugger of each program | **Works for the same faults, and also with a broken stack pointer** (tested) | See below |
+
+**The exception port in the code (static).** The call that sets the port first checks for `SeTcbPrivilege`, and only then looks at the port. The service account
+[LocalSystem has this privilege](https://learn.microsoft.com/windows/win32/services/localsystem-account), and an administrator normally does not. The kernel asks the port after the handlers of the program and after a
+debugger, as SUA needs it. The message has the same fields that the server of SUA reads. So nothing was found that removes this way for a server that runs as LocalSystem
+(INFERRED). **This is the way of a genuine subsystem, and it should be tested before another one is chosen.**
+
+**The debugger way** has the right order too. The server is [told twice](https://learn.microsoft.com/windows/win32/debug/debugger-exception-handling), before and after the handlers of the program. But:
+
+- **Without `kernel32.dll`, the last handler of `ntdll.dll` writes messages and stops at a breakpoint of its own before the second time** (tested). The server has to recognize it and let it pass.
+- Each exception that the program handles itself costs a stop of the whole program, and so does each new thread and DLL ([documented](https://learn.microsoft.com/windows/win32/debug/debugging-events)).
+- Only the thread that attached can [wait for the events](https://learn.microsoft.com/windows/win32/api/debugapi/nf-debugapi-waitfordebugevent). All programs end with the server, unless it
+  [asks for the opposite](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-debugsetprocesskillonexit).
+- A program can have only one debugger, so a Windows debugger could not be used at the same time (INFERRED). The program also sees that it has one.
+
+**A limit for every runtime:** if a handler in the program gives a fault back to Windows with `NtRaiseException`, a debugger then reads wrong values of `RBX`, `RSI` and `RDI`. They are those of the
+function that made the call, and the other compared registers are right (tested). The normal path does not have this problem.
+
+**The place of a handler in the program.** A vectored handler comes before all other handlers of the program, but SUA's server comes after them. `ntdll.dll` has a last handler for each thread, which a program can replace
+with the undocumented `RtlSetUnhandledExceptionFilter`. The whole test gives the same results with this place, and the breakpoint under a debugger is gone (tested in a changed copy). That it comes after the handlers of
+the program's own frames is static, not tested.
+
+**No way is selected.** The handler in the program could be an intermediate step, but it is not an equivalent of SUA.
+
+**What it does not show:** the exception port in use, faults in handlers, in system calls or in several threads, a full stack, and programs with handlers of their own frames or with a C library.
+
 ## Ways to start a POSIX program
 
 No way is selected.
@@ -301,6 +337,7 @@ only for names that are listed. A general way was not found. This says nothing a
 - Whether the buffer protection of the compiler works in a program with subsystem 7.
 - Whether `fork` still works with several threads, a C library and the other protections of the compiler.
 - How a program can hold back a special APC while it is in a protected section or in a handler.
+- Whether the exception port works for a server with the privilege. A test needs the rights of the system, so it needs the owner's approval.
 - Whether SUA on Windows 8 also gets the wrong result from an interrupted wait or system call. This needs the reference VM.
 - Whether way 3 really works for a program with subsystem 7. A test changes the registry, so it needs the owner's approval.
 - Whether a server under another name really starts and registers. A test changes the Session Manager's configuration, so it needs a
@@ -311,11 +348,11 @@ only for names that are listed. A general way was not found. This says nothing a
 
 ## Proposed next step
 
+The probes for signals that need no special rights are done: [`fork`](#tested-fork), both [interruptions](#tested-interruption-of-a-thread-that-computes) and [faults](#tested-faults).
 Three directions are open. The owner decides.
 
-1. **On this computer, without changing settings:** receive a fault of a program with subsystem 7 in the server, from the
-   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone). It is the last probe of that list for signals. [`fork`](#tested-fork) and both
-   [interruptions](#tested-interruption-of-a-thread-that-computes) are done.
-2. **On this computer, by reading code:** how an unchanged Windows program could reach PIF. So far, only way 3 is known.
+1. **On this computer, by reading code:** how an unchanged Windows program could reach PIF. So far, only way 3 is known. Changes nothing.
+2. **With the rights of the system:** whether the [exception port](#tested-faults) works. The test would have to run as LocalSystem, for example as a service for a short time. This changes the configuration of a computer,
+   so it needs the owner's approval. A disposable Windows 11 machine is the better place.
 3. **On a disposable Windows 11 machine:** the registration of a server under another name, in the list `Optional`, and way 3. This changes
-   settings of Windows, so it needs the owner's approval.
+   settings of Windows, so it needs the owner's approval. Direction 2 fits into the same machine.

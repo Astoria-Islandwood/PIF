@@ -314,6 +314,8 @@ sequenceDiagram
   thread in the same process. Whether a process outside a subsystem can do this safely on Windows 11, also with
   control-flow protection, is a question for M2. See [DEPENDENCIES.md](DEPENDENCIES.md#signals-exec-and-exit) and the
   [first tests](../windows11/SUBSYSTEM-ENTRY.md#tested-interruption-of-a-thread-that-computes).
+- **The exception port needs a privilege on Windows 11** that LocalSystem normally has. The tested ordinary account does not. Whether it still works for such a server is
+  not tested. See the [fault test](../windows11/SUBSYSTEM-ENTRY.md#tested-faults).
 - **A program that waits in the server does not need that.** It gets the signal with the reply. How often programs are in this
   state was not measured. A design without a server (candidate B) has to find another way to interrupt such a wait (INFERRED).
 - **The exit code of NT is not enough.** It cannot tell an exit status from a signal, and it is ignored after an outside kill. The wait status needs

@@ -1,0 +1,26 @@
+1. the exception port, as in SUA
+the privilege to act as part of the operating system: not held
+the port of the server as exception port of the program: refused, 0xC0000061
+
+2. a handler in the program asks the server
+bad memory access: the server knows the fault: yes, the program waits for the server: yes, handler: right, handled for the server: 1, by itself: 0, then memory: right, registers: right
+division by zero: the server knows the fault: yes, the program waits for the server: yes, handler: right, handled for the server: 1, by itself: 0, then memory: right, registers: right
+illegal instruction: the server knows the fault: yes, the program waits for the server: yes, handler: right, handled for the server: 1, by itself: 0, then memory: right, registers: right
+60 of 60 more with the same findings
+no handler for the signal: the server knows the fault: yes, it ends the program with code 11: yes, the program went on: no
+
+3. the server is the debugger of the program
+bad memory access: the server knows the fault: yes (after a breakpoint of ntdll), its registers: right, the program waits for the server: yes, handler: right, handled for the server: 1, by itself: 0, then memory: right, registers: right, changed since the fault: none
+division by zero: the server knows the fault: yes (after a breakpoint of ntdll), its registers: right, the program waits for the server: yes, handler: right, handled for the server: 1, by itself: 0, then memory: right, registers: right, changed since the fault: none
+illegal instruction: the server knows the fault: yes (after a breakpoint of ntdll), its registers: right, the program waits for the server: yes, handler: right, handled for the server: 1, by itself: 0, then memory: right, registers: right, changed since the fault: none
+60 of 60 more with the same findings
+a fault that the program handles itself: the server is told first: yes, and asked to handle it: no, handled for the server: 0, by itself: 1, then memory: right, registers: right
+no handler for the signal: the server knows the fault: yes (after a breakpoint of ntdll), its registers: right, it ends the program with code 11: yes, the program went on: no
+
+4. a fault while the stack pointer is broken
+a handler in the program: the server is asked: no, the program ended with 0xC0000094
+the server is the debugger: the server knows the fault: yes (without a breakpoint of ntdll), its registers: right, the program waits for the server: yes, handler: right, handled for the server: 1, by itself: 0, then memory: right, registers: right, changed since the fault: none
+exit code of the program: right
+
+4 processes with subsystem 7 created, 0 left besides the test
+done

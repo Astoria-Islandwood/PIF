@@ -2,7 +2,7 @@
 .SYNOPSIS
   Checks Invoke-ComputeTest.ps1: it has to pass as it is, and to reject broken copies of the test for the right reason.
 .DESCRIPTION
-  Each copy has one defect. Everything is written to -WorkDirectory, which must not exist yet and stays afterwards.
+  Each copy has one defect, except one that has to pass with its own expected.txt. Everything is written to -WorkDirectory, which must not exist yet and stays afterwards.
   Only "PASSED" and exit code 0 are a pass.
 .EXAMPLE
   .\Test-ComputeRunner.ps1 -WorkDirectory $env:TEMP\pif-compute-runner
@@ -17,7 +17,7 @@ $work = (New-Item -ItemType Directory -Path $WorkDirectory).FullName
 $lines = 'FAILED: exit code 0, or the lines differ from expected.txt'
 $stopped = 'FAILED: exit code 1, or the lines differ from expected.txt'
 # Line: all of these lines have to be there. Absent: this line must not be there.
-# Change: pairs of the text to replace, which has to be there exactly once, and the new text.
+# Change: pairs of the text to replace, which has to be there exactly once, and the new text. A third part names another file than File.
 $cases = @(
     @{ Name = 'unchanged'; File = ''; Change = @(); Last = 'PASSED'; Line = 'done' }
     @{ Name = 'other-thread'; File = 'program.c'; Last = $lines
@@ -34,25 +34,32 @@ $cases = @(
         Change = @(, @('            compute();', "            { LARGE_INTEGER time = { .QuadPart = -500000 }; progress = 1; NtWaitForSingleObject(event, TRUE, &time); }`n            compute();")) }
     @{ Name = 'handler-ends-work'; File = 'program.c'; Last = $stopped; Line = 'progress of the first thread failed: error 258, exit code of the program 0x103'
         Change = @(, @('    report.at = progress;', "    report.at = progress;`n    stop = 1;")) }
-    @{ Name = 'other-flag'; File = 'program.c'; Last = $lines; Line = 'result: WRONG, registers: same, upper halves of the vector registers: OTHER'
+    @{ Name = 'other-flag'; File = 'program.c'; Last = $lines; Line = 'result: WRONG, registers: same, upper halves of the vector registers: OTHER in 16 of 16'
         Change = @(, @('    changed = saved;', "    changed = saved;`n    saved.EFlags ^= 1;")) }
-    @{ Name = 'other-volatile-register'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER'
+    @{ Name = 'other-volatile-register'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER in 16 of 16'
         Change = @(, @('    changed = saved;', "    changed = saved;`n    saved.R9 ^= 1;")) }
-    @{ Name = 'other-rounding'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER'
+    @{ Name = 'other-rounding'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER in 16 of 16'
         Change = @(, @('    changed = saved;', "    changed = saved;`n    saved.MxCsr = 0x1F80;`n    saved.FltSave.MxCsr = 0x1F80;")) }
     @{ Name = 'special-other-register'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: same'
-        Absent = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER'
+        Absent = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER in 16 of 16'
         Change = @('static CONTEXT saved;', "static CONTEXT saved;`nstatic ULONG direct;"), @('    report_handler(number, NULL);', "    report_handler(number, NULL);`n    direct = 1;"),
             @('            compute();', "            compute();`n            found.fixed[3] ^= direct;") }
     @{ Name = 'other-stack'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: same, handlers: 0'
         Change = @(, @('            compute();', "            compute();`n            found.stack_moved = 8;")) }
     # The registers xmm0 to xmm15 belong to the part that is left out.
-    @{ Name = 'registers-not-saved'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER'
+    @{ Name = 'registers-not-saved'; File = 'program.c'; Last = $lines; Line = 'result: right, registers: OTHER, upper halves of the vector registers: OTHER in 16 of 16'
         Change = @(, @('saved.ContextFlags = CONTEXT_FULL; ', 'saved.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER; ')) }
     # Not a defect: a handler that leaves the vector registers alone. It shows that SUA's way loses the upper halves only to the handler.
-    @{ Name = 'handler-without-vectors'; File = 'compute.asm'; Last = $lines; Line = 'result: right, registers: same, upper halves of the vector registers: same'
-        Absent = 'result: right, registers: same, upper halves of the vector registers: OTHER'
-        Change = @("    mov     [rsp + 28h], rcx`n    destroy`n", "    mov     [rsp + 28h], rcx`n"), @("    vmovaps reg, ymm0`n    endm`n    mov     rcx, [rsp + 28h]", "    endm`n    mov     rcx, [rsp + 28h]") }
+    # It gets its own expected.txt, and has to match all of it.
+    @{ Name = 'handler-without-vectors'; File = 'compute.asm'; Last = 'PASSED'; Line = 'done'
+        Change = @('result: right, registers: same, upper halves of the vector registers: OTHER in 16 of 16', 'result: right, registers: same, upper halves of the vector registers: same', 'expected.txt'), @("    mov     [rsp + 28h], rcx`n    destroy`n", "    mov     [rsp + 28h], rcx`n"), @("    vmovaps reg, ymm0`n    endm`n    mov     rcx, [rsp + 28h]", "    endm`n    mov     rcx, [rsp + 28h]") }
+    # Here it leaves one of them alone, always or only once. An earlier form of the test did not say how many were lost, and accepted both.
+    @{ Name = 'handler-spares-one-vector'; File = 'compute.asm'; Last = $lines; Line = 'result: right, registers: same, upper halves of the vector registers: OTHER in 15 of 16', '50 of 50 more with the same findings', 'done'
+        Change = @("<ymm6, ymm7, ymm8, ymm9, ymm10, ymm11, ymm12, ymm13, ymm14, ymm15>`n    vinsertf128", "<ymm6, ymm8, ymm9, ymm10, ymm11, ymm12, ymm13, ymm14, ymm15>`n    vinsertf128"), @("<ymm6, ymm7, ymm8, ymm9, ymm10, ymm11, ymm12, ymm13, ymm14, ymm15>`n    vmovaps reg, ymm0", "<ymm6, ymm8, ymm9, ymm10, ymm11, ymm12, ymm13, ymm14, ymm15>`n    vmovaps reg, ymm0") }
+    @{ Name = 'handler-spares-one-vector-once'; File = 'compute.asm'; Last = $lines; Line = 'result: right, registers: same, upper halves of the vector registers: OTHER in 16 of 16', '49 of 50 more with the same findings',
+            'no. 9 is different: the thread does not wait: yes, the handler is right: yes, result: right, registers: same, upper halves of the vector registers: OTHER in 15 of 16'
+        Change = @("own_control dd ?`n", "own_control dd ?`nspared dq 2 dup (?)`ntimes dd ?`n"), @("    mov     [rsp + 28h], rcx`n    destroy`n", "    mov     [rsp + 28h], rcx`n    vextractf128 xmmword ptr [spared], ymm7, 1`n    destroy`n"),
+            @("    mov     rcx, [rsp + 28h]`n", "    inc     times`n    cmp     times, 10`n    jne     @F`n    vinsertf128 ymm7, ymm7, xmmword ptr [spared], 1`n@@:`n    mov     rcx, [rsp + 28h]`n") }
     @{ Name = 'no-alert'; File = 'program.c'; Last = $lines; Line = '2000 of 2000 handlers right, new calls after each: yes'; Absent = 'next wait: ended at once, returned 0x101, handler: none'
         Change = @(, @('NtAlertThread(thread) < 0', 'thread == NULL')) }
     @{ Name = 'result-repaired'; File = 'program.c'; Last = $lines; Line = 'wrong results: none', 'the wrong ones are exactly the calls that were interrupted inside: NO'
@@ -109,7 +116,7 @@ foreach ($case in $cases) {
     $folder = New-Item -ItemType Directory -Path "$work\$($case.Name)"
     Get-ChildItem -LiteralPath $PSScriptRoot -File | Copy-Item -Destination $folder
     foreach ($pair in $case.Change) {
-        $path = "$folder\$($case.File)"
+        $path = "$folder\$(if ($pair.Count -gt 2) { $pair[2] } else { $case.File })"
         $text = [IO.File]::ReadAllText($path).Replace("`r`n", "`n")
         if ($text.Split([string]$pair[0]).Count -ne 2) { throw "$($case.Name): the text to change is not there exactly once" }
         [IO.File]::WriteAllText($path, $text.Replace($pair[0], $pair[1]))

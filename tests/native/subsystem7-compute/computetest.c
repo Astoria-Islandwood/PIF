@@ -230,26 +230,30 @@ static BOOL right_result(const REGISTERS *put, const REGISTERS *found)
 }
 
 typedef struct {
-    BOOL result, registers, upper;
+    BOOL result, registers;
+    ULONG upper;                        /* one bit for each vector register whose upper half is another one */
 } COMPARISON;
 
 static COMPARISON compare(const REGISTERS *put, const REGISTERS *found)
 {
-    COMPARISON same = { right_result(put, found), TRUE, TRUE };
+    COMPARISON same = { right_result(put, found), TRUE, 0 };
     int i;
 
     same.registers = !memcmp(put->fixed, found->fixed, sizeof put->fixed) && found->stack_moved == 0 && found->control == put->control;
     for (i = 0; i < 16; i++) {
         same.registers &= !memcmp(put->vector[i], found->vector[i], 16);
-        same.upper &= !memcmp(put->vector[i] + 2, found->vector[i] + 2, 16);
+        same.upper |= (ULONG)(memcmp(put->vector[i] + 2, found->vector[i] + 2, 16) != 0) << i;
     }
     return same;
 }
 
 static void print_comparison(COMPARISON same)
 {
-    printf("result: %s, registers: %s, upper halves of the vector registers: %s", same.result ? "right" : "WRONG", same.registers ? "same" : "OTHER",
-        same.upper ? "same" : "OTHER");
+    printf("result: %s, registers: %s, upper halves of the vector registers: ", same.result ? "right" : "WRONG", same.registers ? "same" : "OTHER");
+    if (same.upper)
+        printf("OTHER in %lu of 16", __popcnt(same.upper));
+    else
+        printf("same");
 }
 
 static void computation(void)
@@ -302,11 +306,18 @@ static ULONGLONG interruptions(WAY way)
     printf("the thread does not wait: %s\nthe handler ran once, on the computing thread, in the middle, with the right number: %s\n",
         first.computes ? "yes" : "NO", first.handler ? "yes" : "NO");
     print_comparison(first.same);
+    printf("\n");
     for (i = 0; i < ROUNDS; i++) {
         more = one_interruption(way, &number);
-        same += !memcmp(&more, &first, sizeof more);
+        if (!memcmp(&more, &first, sizeof more)) {
+            same++;
+        } else {
+            printf("no. %lu is different: the thread does not wait: %s, the handler is right: %s, ", i + 1, more.computes ? "yes" : "NO", more.handler ? "yes" : "NO");
+            print_comparison(more.same);
+            printf("\n");
+        }
     }
-    printf("\n%lu of %d more with the same findings\n", same, ROUNDS);
+    printf("%lu of %d more with the same findings\n", same, ROUNDS);
     return number;
 }
 

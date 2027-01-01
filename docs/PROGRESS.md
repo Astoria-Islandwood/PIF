@@ -72,9 +72,13 @@ M2, step 6 is accepted by the owner on 2027-01-01. The test [`subsystem7-compute
 returns its own number in place of its result, the upper halves of the vector registers can be lost, and an alert is left over. The special APC has none of these problems, but a thread cannot block it. Three reviews found wrong programs that the test
 accepted (M2-COMP-01 to -06). All are corrected, and the last re-check closed them and recommended acceptance. A late end of the program, seen only by the reviewer, is not explained.
 
+M2, step 7 is accepted by the owner on 2027-01-01. The test [`subsystem7-fault`](../tests/native/subsystem7-fault/README.md) passed on the host. **A test server can receive a fault of a program with subsystem 7, let a handler run on
+the thread that failed, and let the program go on.** SUA's way, the exception port, needs a privilege that the tested account does not have and LocalSystem normally has, so only its refusal was tested. A handler in the program works, but with a broken stack pointer
+the server is not asked. A debugger works there too, but has other costs. No way is selected. The reviews found five points (M2-FAULT-01 to -05). All are corrected, and the last re-check closed them and recommended acceptance.
+
 ## Next tasks
 
-1. M2, step 7, started by the owner on 2027-01-01: [receive a fault](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step) of a program with subsystem 7 in the server. M2 asks how
+1. M2: the work is paused after step 7. The owner [chooses the next step](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
@@ -556,3 +560,31 @@ handler. A search for the same gap found it in the case of the computing thread 
 To show that something goes on after an event, take the sample after the event. And when a review finds a gap, look for the same gap in the other cases at once.
 A counter of the program under test proves nothing about what it counts. Use something that the test can see from outside. The same step also answered a question that was only inferred: the effect of a call stays.
 The strange result `0x4` of step 5 was a hint about all system calls, not only waits. An odd value in one test is worth a prediction in the next.
+
+### 2027-01-01, twenty-first session: M2, step 7
+
+**Completed.** The owner accepted step 6, and it was pushed (`47bfdab`). New: `tests/native/subsystem7-fault/`, with the results in
+[SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#tested-faults). No setting, runtime code, public header or decision was changed.
+
+**Tests.** The present form passed in PowerShell 7 and in Windows PowerShell 5.1, and in 30 runs, three at a time, each with a new build. 38 changed copies failed for the right reason, and two without a defect passed with their own
+expected output. No process was left.
+
+**What went wrong.** The first run failed. Between its two reports of a fault, Windows reported a breakpoint of `ntdll.dll`, which the test took for the fault. The code of `ntdll.dll` that I had read before shows it, but I had not
+drawn the conclusion. My first text also said that the kernel stops the whole program for an exception port. The code says otherwise, and the text is corrected. In the first run of the changed copies, three ended in another way than expected. Two were errors in the list and in a message of the test. The third was a result: a program that gives a fault back to Windows itself damages
+three registers that the debugger reads.
+
+**First review.** Three findings, all corrected. M2-FAULT-01: a copy without a defect, with its own last handler, was checked only in some lines, so a defect in it passed. It now has its own complete expected output. A search for the same gap found
+it in the copy `handler-without-vectors` of step 6, which is corrected too, and in the copy for `NtRaiseException`. M2-FAULT-02: as debugger, the test checked the stack pointer only for one broken value. It now compares it, and `RCX`, with the
+value at the fault, and names each wrong register. M2-FAULT-03: two sentences said more than was known, about who has the privilege and whether a handler ran. The late end of a program was seen again by the reviewer. The two copies that ran
+at the same time were slow too, so the delay is probably not in the program (INFERRED). The cause is UNKNOWN.
+
+**Second review.** One finding, corrected. M2-FAULT-04: the copy for `NtRaiseException` expects wrong registers, and the test printed only one `WRONG` for everything after the fault. So one more wrong register was accepted. The test now names each
+wrong register, compares it also with what the server read at the fault, and prints the count of the handler and the memory separately. Five new copies check this. The same gap was in the accepted test of step 6, in its normal output: `OTHER` stood for 16 upper halves of vector
+registers, so a program that kept one of them was accepted. It now counts them. The result of step 6 stays: all 16 are lost. Two predictions for changed copies were wrong. One was an error in the list. The other is an observation without a known cause, in the README.
+
+**Third review.** It closed M2-FAULT-04 and recommended acceptance. One minor finding, corrected. M2-FAULT-05: the pattern for the copy `vectors-not-saved` had a `*`, so another wrong register beside the expected ones was not seen. The pattern now names each register that is
+allowed, and every fault of this copy has to match it. A new copy with one wrong `R9` checks this. Its first run also showed that `xmm0` to `xmm5` are sometimes wrong there. I had written too early that they are always right.
+
+**Accepted.** The last re-check closed M2-FAULT-05, and the owner accepted step 7.
+
+**Lessons.** An expected error must be as exact as an expected success. One word for several facts hides the second error. A copy that has to work needs a complete expected output, like the test itself. Check each sentence about code against the code again after writing it. This also led to the last handler, a better place for a handler in the program. When something unexpected arrives, print what it is before changing the test. A wrong prediction about a changed copy can be a finding, so explain it before correcting the list.

@@ -6,7 +6,7 @@ result: right, registers: same, upper halves of the vector registers: same, hand
 2. a thread that computes, interrupted as in SUA
 the thread does not wait: yes
 the handler ran once, on the computing thread, in the middle, with the right number: yes
-result: right, registers: same, upper halves of the vector registers: OTHER
+result: right, registers: same, upper halves of the vector registers: OTHER in 16 of 16
 50 of 50 more with the same findings
 next wait: ended at once, returned 0x101, handler: none
 

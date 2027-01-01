@@ -45,7 +45,7 @@ because a function of Windows called it.
 | | As in SUA | Special APC |
 | --- | --- | --- |
 | Computation, the checked general-purpose registers, and `xmm` registers | Right | Right |
-| Upper halves of the vector registers | **Lost**, if the handler uses them | Right |
+| Upper halves of the vector registers | **Lost** in all 16, if the handler uses them | Right |
 | Results of short system calls | **Wrong for exactly the calls that were interrupted inside.** The result is the number of the system call, here `0xA` | Right |
 | Effect of these calls | Kept. The semaphore was released each time | Kept |
 | The next alertable wait | **Ends at once** with `0x101` | Normal |
@@ -56,8 +56,9 @@ In the first run of the present form, the program made 27175 calls in SUA's way.
 during its loop of calls. Microsoft [documents](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-queueuserapc2) that it runs after a system call that is in progress, not inside it. The test does not
 measure where it ran, so `counts.txt` says "not measured" there.
 
-**All lines of `expected.txt` were written down before the first run of each of the four forms, and all came true.** The reviews found wrong programs that earlier forms accepted: one that made only one system call, one where the
-wrong result belonged to the next call, one whose handlers reported a wrong result that the end did not, and one that stopped working after the last interruption. The present form rejects them, and they are in the check below.
+**All lines of `expected.txt` were written down before the first run of each of the five forms, and all came true.** The reviews found wrong programs that earlier forms accepted: one that made only one system call, one where the
+wrong result belonged to the next call, one whose handlers reported a wrong result that the end did not, and one that stopped working after the last interruption. A search after the review of the next test found one more: one upper half that
+is not lost, always or once, because the test printed only `OTHER` for all 16. The present form counts them. It rejects all of these, and they are in the check below.
 
 ## Run
 
@@ -75,7 +76,7 @@ of interruptions inside a call, and of wrong results. It differs between runs an
 .\Test-ComputeRunner.ps1 -WorkDirectory $env:TEMP\pif-compute-runner
 ```
 
-This needs PowerShell 7 and takes about two minutes. It runs the test unchanged and in 31 changed copies. Each has to fail for the right reason:
+This needs PowerShell 7 and takes about two minutes. It runs the test unchanged and in 33 changed copies. 32 of them have to fail for the right reason:
 
 - a handler that names another thread or number, or is counted wrongly;
 - a thread that waits, or stops working after the handler, also when the handler reports an old step to hide it;
@@ -83,11 +84,12 @@ This needs PowerShell 7 and takes about two minutes. It runs the test unchanged 
 - no alert, a repaired result, one single wrong result among the system calls, or an interruption inside a call that is not reported;
 - a wrong result that belongs to the next call, that only a handler reports, or that is missing at the end;
 - a program that makes only one system call, counts calls that it did not make, or leaves one out;
+- a handler that leaves one vector register alone, always or once;
 - a program that ends too late;
 - a special APC replaced by an ordinary one, and the reverse;
 - another exit code, subsystem 1 in place of 7, or a missing line in `expected.txt`.
 
-One copy has no defect: its handler leaves the vector registers alone. Then the upper halves survive SUA's way too.
+One copy has no defect: its handler leaves the vector registers alone. Then the upper halves survive SUA's way too. It has its own `expected.txt` and has to match all of it.
 
 ## Limits
 
@@ -96,7 +98,7 @@ One copy has no defect: its handler leaves the vector registers alone. Then the 
 - One kind of system call was tested in this loop, and a wait in the [test before](../subsystem7-interrupt/README.md).
 - **One failure is not explained.** In the first suite of the review, the unchanged program and two changed copies did not end within 5 seconds. They were the first three, were built just before, and ran at the
   same time. All results before that were as expected. Their exit codes were between 1 and 255. Only the last call of the program sets such a code, so the program had asked Windows to end
-  it, and Windows had not finished (INFERRED). The cause is UNKNOWN. A similar failure was seen once in the [test before](../subsystem7-interrupt/README.md#limits), also only by the reviewer. It did not happen in 143 more runs, three at a time, each with a new build. It
+  it, and Windows had not finished (INFERRED). The cause is UNKNOWN. A similar failure was seen once in the [test before](../subsystem7-interrupt/README.md#limits), also only by the reviewer. It did not happen in 143 more runs, three at a time, each with a new build. It was seen again in the review of the [next test](../subsystem7-fault/README.md#limits). It
   stays a failure. The test now prints the requested and the present exit code, the state of each thread, and whether the program ends within 30 seconds more.
 - The registers, the handler and the results are what the program reports. The test checks them against each other, the steps against the counter in the memory of the program, and the calls against the semaphore.
 - Not compared: `RCX`, the x87 registers, the larger registers of AVX-512, and flags other than carry.
