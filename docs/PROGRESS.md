@@ -76,14 +76,27 @@ M2, step 7 is accepted by the owner on 2027-01-01. The test [`subsystem7-fault`]
 the thread that failed, and let the program go on.** SUA's way, the exception port, needs a privilege that the tested account does not have and LocalSystem normally has, so only its refusal was tested. A handler in the program works, but with a broken stack pointer
 the server is not asked. A debugger works there too, but has other costs. No way is selected. The reviews found five points (M2-FAULT-01 to -05). All are corrected, and the last re-check closed them and recommended acceptance.
 
+M2, step 8 is accepted by the owner on 2027-01-01. The first review confirmed the main finding and reported three points (M2-ENTRY-01 to -03). All are corrected, and the re-check closed them and recommended acceptance. The step only read code: how an unchanged Windows program could reach PIF. **No general way was found in `CreateProcess` of build 26300 to start PIF for a program with subsystem 7.** It refuses the program at the
+first point where it looks at the subsystem. The places before it [go by the name or the kind of file](research/windows11/SUBSYSTEM-ENTRY.md#where-createprocess-starts-something-else). For an unchanged `CreateProcess` and a real POSIX image, the code shows only
+candidates for single names: the registry value `Debugger`, and an app execution alias, which needs an installed package. Neither has started PIF. The shell has two places that do not depend on the name, but they serve only some starts through the shell. Nothing was tested.
+
 ## Next tasks
 
-1. M2: the work is paused after step 7. The owner [chooses the next step](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). M2 asks how
+1. M2: the work is paused after step 8. The owner [chooses the next step](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
    installed with Visual Studio 2026, which the text of ADR-001 does not say yet. The data model (Q10) must be settled before M3
    fixes any public type. M1 does not depend on it.
+
+## Check again after all milestones
+
+The owner decided on 2027-01-01 to check these two limits again when all milestones are done. Neither blocks the present work.
+
+| Limit | What is known | What to check |
+| --- | --- | --- |
+| **Late end of a test program** | In reviews of steps 5 to 7, a program sometimes did not end within 5 seconds. The cause is UNKNOWN. In step 7, the exit code was already right, and the program ended later. There the server had ended it, which is [asynchronous](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess) (documented). That allows a delay, but does not explain this one. Details: [step 5](../tests/native/subsystem7-interrupt/README.md#limits), [step 6](../tests/native/subsystem7-compute/README.md#limits), [step 7](../tests/native/subsystem7-fault/README.md#limits) | Run all tests with subsystem 7 again, also several at the same time and just after a build. Read the threads and times that the tests now print |
+| **Exception port with system rights** | The server of SUA hears of faults through this port. An ordinary account may not set it (`0xC0000061`, tested). Whether it works for a server that runs as LocalSystem is UNKNOWN. See [tested faults](research/windows11/SUBSYSTEM-ENTRY.md#tested-faults) | Set the port from a server with the privilege, and repeat the faults of step 7. This needs the owner's approval. The study advises to do it earlier, before a way for faults is chosen |
 
 ## Blockers
 
@@ -588,3 +601,24 @@ allowed, and every fault of this copy has to match it. A new copy with one wrong
 **Accepted.** The last re-check closed M2-FAULT-05, and the owner accepted step 7.
 
 **Lessons.** An expected error must be as exact as an expected success. One word for several facts hides the second error. A copy that has to work needs a complete expected output, like the test itself. Check each sentence about code against the code again after writing it. This also led to the last handler, a better place for a handler in the program. When something unexpected arrives, print what it is before changing the test. A wrong prediction about a changed copy can be a finding, so explain it before correcting the list.
+
+### 2027-01-01, twenty-second session: M2, step 8
+
+**Completed.** The owner accepted step 7, and it was pushed (`44c9aaf`). Step 8 read the code of Windows 11 behind `CreateProcess`, the shell and the command prompt, and compared `CreateProcess` with Windows 8. The results are in
+[SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#ways-to-start-a-posix-program), with four new ways in the table. No program was started, and no setting, test, runtime code, public header or decision was changed.
+
+**Tests.** None. This step is static. The refusal, the order around it, the skipped registry entry and the command that the `Debugger` value passes were checked in the assembly code.
+
+**Predictions.** Six were written before reading. Four held. One held in part: 16-bit programs go through a list that compares product data, not fixed names. One was wrong: the compatibility database is asked after the check of the subsystem, not before, so it never sees such a program. Two findings were not predicted: the error handlers of the shell, and that Windows 8
+reads the path of its starter from the registry.
+
+**Review.** Codex confirmed the main finding and the hashes, and reported three points. All were checked against the listings and are right. M2-ENTRY-01: ways 3 and 7 are now called candidates in every place, and way 7 names its package, the enabled alias and the folder of the user. M2-ENTRY-02: "every caller" is gone, and the batch file is a way of its own, number 10.
+M2-ENTRY-03: the text on hooks now names the policy, the flag and the hook that ends the search. Found while correcting: the text on error handlers was too general in the same way, and the batch file needs its extension in the request. The next step now puts the registration first, as Codex advised. The two limits of step 7 are [noted](#check-again-after-all-milestones) for the end.
+
+**Re-check.** Codex closed all three points and recommended accepting step 8. It found one sentence on batch files too broad: which file a name without an extension means depends on whether the caller supplies `lpApplicationName`. It is corrected.
+
+**Accepted.** The owner accepted step 8. The registration test is not started. It needs a separate approval.
+
+**Lesson.** "Present in the code" is not "works". Write *candidate* until a program has shown it, and use the same word in the table, the summary and the open points.
+
+**Open.** Whether a server registers, and whether the `Debugger` value works for subsystem 7. Both need a disposable Windows 11 machine and the owner's approval.

@@ -21,7 +21,7 @@ about whether an undocumented call still works on Windows 11. That is a question
 | Need | What SUA uses | State of the documentation | Effect on PIF |
 | --- | --- | --- | --- |
 | **Being an environment subsystem** | Start by the Session Manager, registration for image type 7 with `RtlConnectToSm` | A value, two lists and a security policy are described. The registration call is not. [Windows 11 drops the entry `Posix`](#windows-11-compared-with-windows-8) | Decides candidate A (Q9) |
-| **Starting a subsystem program from Windows** | `CreateProcess` recognizes the image type and starts `posix.exe` | No interface found to add such a handler. The code for POSIX is gone in Windows 11 | Programs need a launcher, or an ordinary Windows image type |
+| **Starting a subsystem program from Windows** | `CreateProcess` recognizes the image type and starts `posix.exe` | No general interface found to add such a handler, only [candidates by name, not tested](../windows11/SUBSYSTEM-ENTRY.md#ways-to-start-a-posix-program). The code for POSIX is gone in Windows 11 | Programs need a launcher, or an ordinary Windows image type |
 | **`fork`** | `RtlCloneUserProcess` | None found | The largest single gap for candidates B and C. The call [works on Windows 11](../windows11/SUBSYSTEM-ENTRY.md#tested-fork), build 26300 |
 | **Faults delivered to a server** | Exception port of the process | None found. Only debuggers are documented | **Tested on Windows 11:** an ordinary user may not set the port. A handler inside the process and a debugger [work, with limits](../windows11/SUBSYSTEM-ENTRY.md#tested-faults) |
 | **A token for any user without a password** | `NtCreateToken` | None found. `LsaLogonUser` has S4U logons with conditions | Set-id programs, `setuid`, `cron` |
@@ -283,7 +283,8 @@ sequenceDiagram
 ### Launch of a program
 
 `CreateProcess` itself knows POSIX programs. If the new image has subsystem 7, `KernelBase.dll` starts `posix.exe` in its place and
-passes the original command (static and tested). The caller gets the process of `posix.exe`, never that of the program.
+passes the original command (static and tested). It reads the path of the starter from the registry and uses `posix.exe` in the Windows
+directory or `system32` if there is none (static, see the [comparison](../windows11/SUBSYSTEM-ENTRY.md#where-createprocess-starts-something-else)). The caller gets the process of `posix.exe`, never that of the program.
 [PROCESS-MODEL.md](PROCESS-MODEL.md#launch-from-windows) shows the steps.
 
 ### Windows 11 compared with Windows 8

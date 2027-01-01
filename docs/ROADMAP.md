@@ -23,6 +23,8 @@ personalities, unless the project owner explicitly expands the scope.
 | M13 | Evaluate Windows ARM64 support | Not started |
 | M14 | Installation, packaging and distribution | Not started |
 
+When all milestones are done, two known limits are [checked again](PROGRESS.md#check-again-after-all-milestones).
+
 Long-term deliverables: PIF Runtime, POSIX SDK, Subsystem Server, Development
 Tools, Terminal Integration, Compatibility Test Suite and Architecture Documentation.
 

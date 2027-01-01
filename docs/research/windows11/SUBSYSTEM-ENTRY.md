@@ -1,12 +1,12 @@
 # Registration and program start on Windows 11
 
-M2, steps 1 to 7. Date: 2027-01-01. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+M2, steps 1 to 8. Date: 2027-01-01. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
 through it? SUA on Windows 8 is the reference.
 
 "Static" means OBSERVED in the code of one build. "Tested" means that a program showed it on this build. Step 1 only read code. Step 2
 tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), step 4 [`fork`](#tested-fork),
 step 5 the [interruption of a wait](#tested-interruption), step 6 the [interruption of a thread that computes](#tested-interruption-of-a-thread-that-computes), and step 7
-[faults](#tested-faults). **No setting of Windows was changed.**
+[faults](#tested-faults). Step 8 read [how an unchanged Windows program could reach PIF](#where-createprocess-starts-something-else). **No setting of Windows was changed.**
 
 ## Result
 
@@ -21,11 +21,11 @@ Three things need separate proof for candidate A:
 
 - that a server under another name really registers: **open**,
 - that a program with subsystem 7 really runs: **shown for a tiny program**, also with data passed through a [test server](#tested-handoff) and with [`fork`](#tested-fork),
-- **that Windows passes such a program to the server.** This is open, and no general way was found. A registration alone does not give it.
+- **that Windows passes such a program to the server.** No general way was found in `CreateProcess`, only [candidates by name](#ways-to-start-a-posix-program). None has started PIF in a test. A registration alone does not give it.
 
 ## Files
 
-Host: Windows 11, build 26300, x64. All four files have the fixed version 10.0.26100.10248. Only 64-bit files were read, and only the
+Host: Windows 11, build 26300, x64. Unless the table says otherwise, the fixed version is 10.0.26100.10248. Only 64-bit files were read, and only the
 functions on the paths below.
 
 | File | SHA-256 |
@@ -34,6 +34,11 @@ functions on the paths below.
 | `KernelBase.dll` | `fdc5194a65b53456e86d50a1d287f2f3687ba3ccda787bd6d4344cf5c479a1e5` |
 | `ntdll.dll` | `7506e16aad8457c41b51983d98eb7fedf58b3f9a0cf006bc4702d83637adf0e6` |
 | `ntoskrnl.exe` | `179155e59720732fe7f6fe7ca7e2d2d96c5c0eee57dc545218b6de2401e65f25` |
+| `kernel32.dll` | `4851a2b1b4feda8c7ed37d2fae1452bc16cfee8b302268898793f162bb39466f` |
+| `windows.storage.dll` | `548ea605a0321f4500e1266eced4b9de115f475b14449530f967e7aea640f3d4` |
+| `cmd.exe`, 10.0.26100.9818 | `ccd79a7568ea9240ccd6fe124807b9d3e4dbc3a4cf92954299ac3029f4a91d02` |
+| `ntvdm64.dll`, 10.0.26100.9974 | `a38940e4752d0db8403ed93d5e3fab4fb07c34742e19aa94d309daa66ebf4694` |
+| `apisethost.appexecutionalias.dll` | `dbdbb2e7d8a6adc500f892457d79e6b17d5ce118bfe7ddc2eb30136df3ffc89f` |
 
 ## Registration
 
@@ -321,25 +326,79 @@ No way is selected.
 | --- | --- | --- | --- |
 | 1. `CreateProcess`, as in Windows 8 | Recognizes subsystem 7 | **Blocked** in `KernelBase.dll`, after the creation of the process | No setting was found in this function that adds a subsystem |
 | 2. Starter of PIF | A PIF program creates the process with a call below `CreateProcess` | **Works for a tiny program, also through a server (tested)** | The call is undocumented for this use. The caller must name the starter |
-| 3. The registry value `Debugger` for a program name | `CreateProcess` starts the named program instead and passes the command. This comes **before** the check of the subsystem | Present (static). [Documented](https://learn.microsoft.com/visualstudio/debugger/debug-multiple-processes) for debugging | One entry for each program name, for the whole machine, by an administrator. It is made for debugging, and security software may watch it (INFERRED) |
-| 4. A file type of its own | Explorer starts PIF for files with a chosen extension | Documented, not studied here | Works for the shell, not for `CreateProcess` |
-| 5. Programs with subsystem 3 and a PIF runtime | Starts like every console program | Works by design | **Not a POSIX image and not the goal.** It can be an intermediate milestone |
+| 3. The registry value `Debugger` for a program name | `CreateProcess` starts the named program instead and passes the command. This comes **before** the check of the subsystem | **Candidate**, present (static), not tested. [Documented](https://learn.microsoft.com/visualstudio/debugger/debug-multiple-processes) for debugging | One entry for each program name, for the whole machine, by an administrator. See the [details](#the-value-debugger). Security software may watch it (INFERRED) |
+| 4. A file type of its own | Explorer starts PIF for files with a chosen extension | Documented, not tested with PIF | Only for starts through the shell, not for `CreateProcess` |
+| 5. Programs with subsystem 3 and a PIF runtime | Starts like every console program | An ordinary start of Windows. There is no PIF runtime yet | **Not a POSIX image and not the goal.** It can be an intermediate milestone |
+| 6. A small Windows program for each POSIX program | A Windows program `name.exe` starts PIF with the POSIX file | Not built or tested | Needs no setting of Windows. The caller gets the process of this program, which has to pass on arguments, handles and the exit code. For which callers that is enough is UNKNOWN. **The caller starts a Windows program, so this is not the goal.** It can be an intermediate step |
+| 7. An app execution alias | `CreateProcess` starts the target of the alias | **Candidate**, present (static), not tested. [Documented](https://learn.microsoft.com/uwp/schemas/appxpackage/uapmanifestschema/element-uap3-appexecutionalias) | One alias for each name. It needs an **installed app package** and an **enabled** alias, and the user can turn the alias off in the Settings ([documented](https://learn.microsoft.com/windows/apps/desktop/modernize/desktop-to-uwp-extensions#transition-users-to-your-app)). Windows looks for it in a folder of the user (static), so each user needs it. With a registry entry, the name of an existing program can also lead to the alias. The target goes through the same check, so it has to be a Windows program of PIF (INFERRED) |
+| 8. A hook of the shell | The shell can ask registered components before it starts something | Present, **behind a policy** (static) | Only for starts through the shell, and not for all of them. See [the shell](#the-shell-and-the-command-prompt) |
+| 9. An error handler of the shell | After a failed start, the shell can call a component that is registered for this error code | Present (static). **No documentation found** | The same limit. PIF should not depend on it |
+| 10. A batch file for each POSIX program | `name.cmd` starts PIF with the POSIX file | Not built or tested | Weaker than way 6. A batch file [needs the command interpreter](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) (documented). `CreateProcess` starts `cmd.exe` for such a file (static), but the caller has to name the extension (documented): if `lpApplicationName` is `NULL` and the command starts with a bare name such as `name`, Windows normally looks for `name.exe`. If the caller supplies `lpApplicationName`, Windows assumes no extension. Also not the goal |
 
 Changing `KernelBase.dll`, on disk or in memory, is not on the list. The project does not modify Windows files or disable protections.
 
-**What this means for the goal.** Of the five ways, only way 3 lets an unchanged `CreateProcess` start PIF for a program with subsystem 7, and
-only for names that are listed. A general way was not found. This says nothing about places that were not read.
+**What this means for the goal.** No way was found that lets an unchanged `CreateProcess` start PIF for *every* program with subsystem 7, as Windows 8
+did. **Ways 3 and 7 are candidates for single names, identified in the code. Neither has started PIF.** Way 7 also depends on a package and an enabled alias. Ways 8 and 9 do not depend on the name, but serve only
+starts through the shell, under [conditions](#the-shell-and-the-command-prompt). This holds for the code that was read.
+
+### Where `CreateProcess` starts something else
+
+Step 8 read this path. Everything here is static. The order in the last three rows, the subsystem check, the flag and the way 3 path rule were checked in the assembly code.
+
+| When | What is started instead | Chosen by | Useful for subsystem 7? |
+| --- | --- | --- | --- |
+| The file cannot be opened | The target of an app execution alias, or a packaged app | A special file made by Windows, or the package | By name, way 7 |
+| It is not an `MZ` file, and its name ends in `.bat` or `.cmd` | `ComSpec`, otherwise `cmd.exe` | The extension | No. A POSIX program is an `MZ` file |
+| It is a 16-bit Windows program | The program from a list in the registry, `NtVdm64`, meant for old installers | Product name, internal name and version in the file. `*` is allowed | No. The kernel accepts a program with subsystem 7, so this list is not asked |
+| The program name has a registry entry | The program in `Debugger`, or an app execution alias | The name | By name, ways 3 and 7 |
+| **The kernel has created the process** | **Nothing. Any subsystem other than 2 or 3 gives error 129** | **The subsystem** | **Windows 8 started `posix.exe` here** |
+| After this check | Permission DLLs, compatibility database, message to the Windows subsystem | | Never reached |
+
+So the refusal is the first step that looks at the subsystem. Everything found on this path that others can add to comes earlier and looks at the name or the kind of the file, or comes too late.
+
+`CreateProcessW`, `CreateProcessA` and `CreateProcessAsUserW` share this code. The 32-bit version and the other services that start programs were not read.
+
+**Windows 8 compared.** The check stands at the same place. For 7, it reads the path of the starter from the registry, value `ExePath` in `HKLM\Software\Microsoft\Posix`. Without this value, it searches `posix.exe` in the
+Windows directory and `system32`. It then ends the new process and starts the starter with `/P`, the path of the program, `/C` and the command (static, assembly code). The value in the reference VM was not read.
+In Windows 11, no program or DLL directly in `System32` contains `posix.exe` or this registry path (4,424 files searched). **Setting `ExePath` there has no effect on `CreateProcess`** (INFERRED).
+
+### The value `Debugger`
+
+- **The name is exact**, apart from upper and lower case. There are no wildcards. With `UseFilter` and `FilterFullPath`, an entry holds only for one full path (static).
+- **PIF's starter would not meet the entry again.** `RtlCreateUserProcess` tells the kernel to skip it (static, assembly code).
+- **The path of the program is not passed**, only the original command. Windows 8 passed both. If a caller gives the file and a different first word separately, PIF cannot know the file for certain (static).
+- The caller gets the process of the starter, as it got `posix.exe` in Windows 8.
+- It was not tested, because a test changes the registry.
+
+### The shell and the command prompt
+
+The shell is the part of Windows behind Explorer and `ShellExecuteEx`. Everything here is static.
+
+- **`cmd.exe`** calls `CreateProcessW`. It asks the shell only after error 193 or 740. A program with subsystem 7 gives 129, so it stops with an error message. It reads the subsystem only to decide whether to wait for a program with windows.
+- **`ShellExecuteEx`** also ends in `CreateProcessW` or `CreateProcessAsUserW` for a program file. No comparison of the subsystem was found in the functions that were read.
+- **Hooks (way 8).** The public SDK still declares `IShellExecuteHook`. The shell calls the registered components only if the policy `EnableShellExecuteHooks` is on. On the host, no component is registered. Where the policy is stored was not read.
+  **A hook does not see every start:**
+  - The policy has to be on, and a caller can skip all hooks with a flag.
+  - The shell asks the hooks one after the other. The first one that does not answer "go on" ends the search and the start. Later hooks are not asked.
+  - A component that cannot be loaded is passed over.
+  - Whether every start in Explorer reaches this place was not read.
+
+  The shell asks before it has looked for the file, so a hook gets the request as the caller made it. It runs inside the program that asks, so an error in it can hurt that program.
+- **Error handlers (way 9).** After a failed start on the path that was read, the shell can look for the error code under `HKLM\Software\Microsoft\Windows\CurrentVersion\AppModel\AppActivationErrorHandlers`. Error 129 would be `80070081`. The host has no entry for it. The interface is in no header of
+  the Windows SDK 10.0.26100.0 (folders `um`, `shared` and `winrt`), and Microsoft Learn has no page on it. The key name suggests that it is made for app packages (INFERRED). The code can also skip this step
+  under a condition (static), and other paths through the shell were not read.
 
 ## Open points
 
-- **Whether an unchanged Windows program can start a POSIX program through PIF at all.** Windows 8 did this in `CreateProcess`. A starter of
-  PIF does not answer it, so it stays a question of its own in M2.
+- **Whether an unchanged Windows program can start a POSIX program through PIF at all.** Windows 8 did this in `CreateProcess`. In the code of Windows 11, ways 3 and 7 are candidates for
+  single names, and nothing was found for all programs. Nothing of this was tested. A starter of PIF does not answer it, so it stays a question of its own in M2.
 - Whether the buffer protection of the compiler works in a program with subsystem 7.
 - Whether `fork` still works with several threads, a C library and the other protections of the compiler.
 - How a program can hold back a special APC while it is in a protected section or in a handler.
 - Whether the exception port works for a server with the privilege. A test needs the rights of the system, so it needs the owner's approval.
 - Whether SUA on Windows 8 also gets the wrong result from an interrupted wait or system call. This needs the reference VM.
-- Whether way 3 really works for a program with subsystem 7. A test changes the registry, so it needs the owner's approval.
+- Whether way 3 or way 7 really starts PIF for a program with subsystem 7. Way 3 needs a change of the registry, way 7 an installed package, so both need the owner's approval.
+- Whether a starter under way 3 can find the requested file if the caller gives the path and the command separately. By the code, it [cannot know it for certain](#the-value-debugger).
 - Whether a server under another name really starts and registers. A test changes the Session Manager's configuration, so it needs a
   disposable Windows 11 machine and the owner's approval.
 - In which session a server from `Optional` runs, and with which rights.
@@ -348,11 +407,11 @@ only for names that are listed. A general way was not found. This says nothing a
 
 ## Proposed next step
 
-The probes for signals that need no special rights are done: [`fork`](#tested-fork), both [interruptions](#tested-interruption-of-a-thread-that-computes) and [faults](#tested-faults).
-Three directions are open. The owner decides.
+The reading is done. Three directions are open. The owner decides.
 
-1. **On this computer, by reading code:** how an unchanged Windows program could reach PIF. So far, only way 3 is known. Changes nothing.
-2. **With the rights of the system:** whether the [exception port](#tested-faults) works. The test would have to run as LocalSystem, for example as a service for a short time. This changes the configuration of a computer,
-   so it needs the owner's approval. A disposable Windows 11 machine is the better place.
-3. **On a disposable Windows 11 machine:** the registration of a server under another name, in the list `Optional`, and way 3. This changes
-   settings of Windows, so it needs the owner's approval. Direction 2 fits into the same machine.
+1. **On a disposable Windows 11 machine: the registration of a server under another name**, in the list `Optional`. It tests the native subsystem directly. This changes settings of Windows, so it needs the owner's approval and such a
+   machine. **Recommended**, also by Codex. The value `Debugger` (way 3) can follow on the same machine. It answers another question, the start by name, and has to include a caller that gives the path and the command separately.
+2. **On this computer, without a setting:** a small Windows program for each POSIX program (way 6), together with the test server. It would show what an unchanged caller gets: exit code, standard handles and arguments. This is an intermediate step,
+   not the goal.
+3. **With the rights of the system:** whether the [exception port](#tested-faults) works. The test would have to run as LocalSystem, for example as a service for a short time. This changes the configuration of a computer, so it needs the owner's
+   approval. It fits into the machine of direction 1.

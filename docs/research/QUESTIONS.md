@@ -32,10 +32,11 @@ Surviving configuration values and exports are not evidence that the subsystem m
 Answered for build 26300 on 2026-12-31: the kernel still creates a process from an image with subsystem 7, and a tiny program
 [runs](windows11/SUBSYSTEM-ENTRY.md#tested-start) if `CreateProcess` is not used.
 
-Open parts of Q9 for M2, all UNKNOWN. The first was [read in the code](windows11/SUBSYSTEM-ENTRY.md#registration) but not tested:
+Open parts of Q9 for M2, all UNKNOWN. The first two were read in the code but not tested. For the first, see [registration](windows11/SUBSYSTEM-ENTRY.md#registration):
 
 - Whether an entry with another name is still started, and with which limits.
-- Whether an unchanged Windows program can start a POSIX program through PIF, as in Windows 8. A launcher of PIF does not answer this.
+- Whether an unchanged Windows program can start a POSIX program through PIF, as in Windows 8. A launcher of PIF does not answer this. The code of build 26300 was
+  [read](windows11/SUBSYSTEM-ENTRY.md#where-createprocess-starts-something-else): nothing general was found in `CreateProcess`, only candidates by program name. None has started PIF in a test.
 - Whether a server that the Session Manager did not start can do all the work without a registration. In Windows 8, the registered
   port did no work after the registration, so programs may not need it (HYPOTHESIS). A small
   [exchange of data](windows11/SUBSYSTEM-ENTRY.md#tested-handoff) worked without one. Several users, signals, and a server that keeps track of a `fork` are open.
