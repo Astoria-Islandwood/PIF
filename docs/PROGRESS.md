@@ -67,10 +67,14 @@ meaningless value, and an alert can be left over. The direct way has neither pro
 handler was not checked (M2-INT-01). It is corrected, and the re-check closed it and recommended
 acceptance.
 
+M2, step 6 is accepted by the owner on 2027-01-01. The test [`subsystem7-compute`](../tests/native/subsystem7-compute/README.md) passed on the host.
+**A computing thread in a program with subsystem 7 can be interrupted, with the steps of SUA and with a special APC.** With the steps of SUA, each system call that is interrupted inside
+returns its own number in place of its result, the upper halves of the vector registers can be lost, and an alert is left over. The special APC has none of these problems, but a thread cannot block it. Three reviews found wrong programs that the test
+accepted (M2-COMP-01 to -06). All are corrected, and the last re-check closed them and recommended acceptance. A late end of the program, seen only by the reviewer, is not explained.
+
 ## Next tasks
 
-1. Paused at the owner's request after M2, step 5. The owner chooses the [next step](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). The review recommends a thread that
-   computes first, and then a fault as a separate test. M2 asks how
+1. M2, step 7, started by the owner on 2027-01-01: [receive a fault](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step) of a program with subsystem 7 in the server. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
 2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
@@ -529,3 +533,26 @@ earlier form failed at the end of the program for the reviewer. This could not b
 The re-check also corrected a statement about the registers: the test compares 18 of them, but not the stack pointer.
 
 **Lessons.** A report that is read has to be checked, wherever it arrives. Check not only the result of a case but also the state that it leaves. The disturbance between two cases was the most useful finding of this step.
+
+### 2027-01-01, twentieth session: M2, step 6
+
+**Completed.** The owner accepted step 5, and it was pushed (`1f700cc`). New: `tests/native/subsystem7-compute/`, with the results in
+[SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#tested-interruption-of-a-thread-that-computes). No setting, runtime code, public header or decision was changed.
+
+**Tests.** The first run of each of the four forms passed, and all values had been written down before it. The present form also passed in Windows PowerShell 5.1, and in 36 runs, three at a time, each with a
+new build. 31 changed copies failed for the right reason. No process was left.
+
+**What went wrong.** In the first run of the changed copies, two were reported as wrong. The test had rejected them, but it had stopped itself, and the list named the other kind of failure.
+The list is corrected. The test itself was not changed for it.
+
+**Review.** Six findings in three reviews. All are corrected, but the cause of M2-COMP-02 is unknown. M2-COMP-01: a program that made one system call and then only counted passed. Each call now releases a semaphore that the test reads. M2-COMP-02: for the reviewer, three
+programs did not end within 5 seconds. This is the second time, and it could not be repeated. Their exit codes show that they had asked Windows to end them (INFERRED). The test now prints more. M2-COMP-03: `RCX` is not checked,
+so "all registers" was too much. M2-COMP-04: the link between an interruption and a wrong result was inferred. The first
+correction only counted, and a wrong result of the next call still passed. Now each wrong result has to belong to the call that was interrupted. M2-COMP-05, from the second review: reports of a special APC handler about wrong results
+were read but not checked. They are now checked each time. M2-COMP-06, from the third review: a thread that stopped after the last interruption passed, because the test trusted an old step number from the
+handler. A search for the same gap found it in the case of the computing thread too. Now the test takes its own sample after each handler and waits for new work after it.
+
+**Lessons.** The program under test should report what it finds, and the test should decide. A judgement made in the program, or a check made for only one of two ways, was the gap in every finding about the system calls.
+To show that something goes on after an event, take the sample after the event. And when a review finds a gap, look for the same gap in the other cases at once.
+A counter of the program under test proves nothing about what it counts. Use something that the test can see from outside. The same step also answered a question that was only inferred: the effect of a call stays.
+The strange result `0x4` of step 5 was a hint about all system calls, not only waits. An odd value in one test is worth a prediction in the next.

@@ -312,7 +312,8 @@ sequenceDiagram
   integration is not shown. See [DEPENDENCIES.md](DEPENDENCIES.md#messages-and-process-creation).
 - **Interrupting a running thread needs its own study.** SUA suspends it, changes its registers and alerts it, from a helper
   thread in the same process. Whether a process outside a subsystem can do this safely on Windows 11, also with
-  control-flow protection, is a question for M2. See [DEPENDENCIES.md](DEPENDENCIES.md#signals-exec-and-exit).
+  control-flow protection, is a question for M2. See [DEPENDENCIES.md](DEPENDENCIES.md#signals-exec-and-exit) and the
+  [first tests](../windows11/SUBSYSTEM-ENTRY.md#tested-interruption-of-a-thread-that-computes).
 - **A program that waits in the server does not need that.** It gets the signal with the reply. How often programs are in this
   state was not measured. A design without a server (candidate B) has to find another way to interrupt such a wait (INFERRED).
 - **The exit code of NT is not enough.** It cannot tell an exit status from a signal, and it is ignored after an outside kill. The wait status needs

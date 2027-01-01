@@ -1,0 +1,44 @@
+program: Windows says subsystem 7. The program says subsystem 7, version 19.90, and has a second thread: yes
+
+1. a computation without an interruption
+result: right, registers: same, upper halves of the vector registers: same, handlers: 0
+
+2. a thread that computes, interrupted as in SUA
+the thread does not wait: yes
+the handler ran once, on the computing thread, in the middle, with the right number: yes
+result: right, registers: same, upper halves of the vector registers: OTHER
+50 of 50 more with the same findings
+next wait: ended at once, returned 0x101, handler: none
+
+3. a thread that makes short system calls, interrupted as in SUA
+2000 of 2000 handlers right, new calls after each: yes
+calls counted by the program and by the semaphore: same number
+wrong results: yes, always the number of the system call
+the wrong ones are exactly the calls that were interrupted inside: yes
+next wait: ended at once, returned 0x101, handler: none
+
+2. a thread that computes, interrupted with a special APC
+the thread does not wait: yes
+the handler ran once, on the computing thread, in the middle, with the right number: yes
+result: right, registers: same, upper halves of the vector registers: same
+50 of 50 more with the same findings
+next wait: normal, returned 0x0, handler: none
+
+3. a thread that makes short system calls, interrupted with a special APC
+2000 of 2000 handlers right, new calls after each: yes
+calls counted by the program and by the semaphore: same number
+wrong results: none, after each interruption and at the end
+next wait: normal, returned 0x0, handler: none
+
+4. an alertable wait, interrupted with a special APC
+handler: right, the wait returned 0xC0
+next wait: normal, returned 0x0, handler: none
+
+5. a thread that computes, and an ordinary APC
+handler during the computation: no, the computation goes on: yes
+result: right, registers: same, upper halves of the vector registers: same, handlers: 0
+next wait: ended at once, returned 0xC0, handler: right
+
+exit code of the program: right, a report that nobody read: none
+1 process created, 0 left besides the test
+done

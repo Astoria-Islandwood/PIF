@@ -83,7 +83,7 @@ This needs PowerShell 7 and takes about a minute. It runs the test unchanged and
 - "No handler during the wait" means: none within 0.2 seconds.
 - **One failure is not explained.** In the review, two overlapping runs of an earlier form failed at the end, while the test waited for the end of the program. All
   results before that were right. It did not happen again in 89 overlapping runs of the present form. If it does, the test now prints the result of its
-  wait, the time, the exit code and the number of handles.
+  wait, the time, the exit code and the number of handles. The [next test](../subsystem7-compute/README.md#limits) has seen a similar failure, with more details.
 - The program is built with `/GS-`, and without control-flow protection or support for shadow stacks. Changing the next instruction of a thread can conflict with
   both.
 - Several of the calls are not documented for this use. Their forms are those that SUA uses.

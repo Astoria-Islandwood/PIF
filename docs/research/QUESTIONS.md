@@ -39,5 +39,6 @@ Open parts of Q9 for M2, all UNKNOWN. The first was [read in the code](windows11
 - Whether a server that the Session Manager did not start can do all the work without a registration. In Windows 8, the registered
   port did no work after the registration, so programs may not need it (HYPOTHESIS). A small
   [exchange of data](windows11/SUBSYSTEM-ENTRY.md#tested-handoff) worked without one. Several users, signals, and a server that keeps track of a `fork` are open.
-  Of the parts of signals, only the [interruption of a wait](windows11/SUBSYSTEM-ENTRY.md#tested-interruption) was tested.
+  Of the parts of signals, only the interruption of a [wait](windows11/SUBSYSTEM-ENTRY.md#tested-interruption) and of a
+  [thread that computes](windows11/SUBSYSTEM-ENTRY.md#tested-interruption-of-a-thread-that-computes) was tested.
 - Whether a privileged service can take over the role of the server for programs with an ordinary image type.

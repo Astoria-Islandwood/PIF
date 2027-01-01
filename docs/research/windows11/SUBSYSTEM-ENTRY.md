@@ -1,11 +1,11 @@
 # Registration and program start on Windows 11
 
-M2, steps 1 to 5. Date: 2026-12-31. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+M2, steps 1 to 6. Date: 2027-01-01. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
 through it? SUA on Windows 8 is the reference.
 
 "Static" means OBSERVED in the code of one build. "Tested" means that a program showed it on this build. Step 1 only read code. Step 2
-tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), step 4 [`fork`](#tested-fork), and
-step 5 the [interruption of a wait](#tested-interruption). **No setting of Windows was changed.**
+tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), step 4 [`fork`](#tested-fork),
+step 5 the [interruption of a wait](#tested-interruption), and step 6 the [interruption of a thread that computes](#tested-interruption-of-a-thread-that-computes). **No setting of Windows was changed.**
 
 ## Result
 
@@ -227,7 +227,7 @@ general-purpose and ten XMM registers. The stack pointer was not compared direct
 | Event and interruption together | The interruption wins, and the event stays set | The same |
 
 **Where `0x4` comes from.** SUA's way saves the registers before it ends the wait, so there is no result yet. The saved result register already holds `0x4` (tested), and
-going back to the saved registers brings it back. It is probably the number of the system call, which is 4 for this wait on this build (INFERRED).
+going back to the saved registers brings it back. It is probably the number of the system call, which is 4 for this wait on this build (INFERRED, and supported by the [next test](#tested-interruption-of-a-thread-that-computes)).
 
 **Why it matters.** SUA's client repeats a wait after `0xC0` and `0x101`, and takes other values that are not errors as success (static). A program that checks in this
 way would take an interrupted wait on Windows 11 for a successful one (INFERRED). Whether SUA on Windows 8 has this problem is UNKNOWN: it was not tested, and the
@@ -238,8 +238,44 @@ taken the event then also said "alerted", so the program would lose the event.
 [`QueueUserAPC`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-queueuserapc), which was not tested here. No way is selected.
 In both ways, a wait that is not alertable delays the handler. So the waits of a PIF runtime should be alertable (INFERRED).
 
-**What it does not show:** a thread that computes, a blocked read, several signals at once, locks, a C library, and programs built with control-flow protection or
-shadow stacks.
+**What it does not show:** a blocked read, several signals at once, locks, a C library, and programs built with control-flow protection or
+shadow stacks. A thread that computes is the subject of the next test.
+
+### Tested interruption of a thread that computes
+
+A thread that computes never waits, so an ordinary APC does not reach it. The test [`subsystem7-compute`](../../../tests/native/subsystem7-compute/README.md) interrupts such a
+thread with the [steps of SUA](../interix/PROCESS-MODEL.md#signals), and with a special APC, the documented
+[`QueueUserAPC2`](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-queueuserapc2).
+
+**Both ways run the handler in the middle of the computation (tested).** The computation is right afterwards, and so are the register values that were checked: the
+general-purpose registers except `RCX`, the carry flag, the `xmm` registers and the rounding mode. But SUA's way loses three other things:
+
+| Case | As in SUA | Special APC |
+| --- | --- | --- |
+| The upper halves of the vector registers (AVX) | **Lost**, if the handler uses them | Kept |
+| A thread that makes short system calls | **Exactly the calls that are interrupted inside return a wrong result**, the number of the system call. In one run, this was so for 1999 of 2000 interruptions | All results are right |
+| The next alertable wait | Ends at once with `0x101`, because the alert is left over | Normal |
+| A thread in an alertable wait | See the [test before](#tested-interruption) | Interrupted. The wait returns `0xC0` |
+
+**Why.** SUA asks NT for three groups of registers: control, integer and floating point (static). The upper halves are in none of them, and the loss is tested. For the wrong result: the saved
+registers still hold the number of the system call, `0xA` here, so they were saved before the call had ended (tested). Going back to them brings the number back in place of the result (INFERRED from the steps, and
+it fits every one of these calls). This also explains the [`0x4`](#tested-interruption) of an interrupted wait, whose number is 4. An ordinary APC, tested for comparison, ran only at the next
+alertable wait.
+
+**Why the lost result matters.** It is not limited to waits. Probably any direct system call of a busy program can be hit (INFERRED, one kind was tested), and such a number is not an error value. **The effect
+of the call stays, and only the answer is lost** (tested: the semaphore was released each time). Whether programs of SUA on Windows 8 have this problem is UNKNOWN. A request to the
+server of SUA is not interrupted in this way, so it would concern only calls that go directly to NT.
+
+**For PIF:** the special APC is the better candidate. One documented call, which needs neither a helper thread nor a change of registers, reached a thread in all three cases tested: computing,
+during a loop of short system calls, and in an alertable wait. A system call in progress ends first ([documented](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-queueuserapc2), not measured). No way is selected. Its documented limits remain:
+
+- It needs Windows 11 or Windows Server 2022, and does not work for 32-bit programs on 64-bit Windows.
+- A wait that is not alertable still delays the handler.
+- **A thread cannot block it, and it can interrupt the handler of another one.** So blocked signals and protected sections need a rule of their own in the program
+  or the server. SUA also has [such a mark](../interix/PROCESS-MODEL.md#signals) in its client.
+
+**What it does not show:** a second interruption during a handler, interrupted code that holds a lock, a C library, other system calls, AVX-512, and programs built with control-flow
+protection or shadow stacks.
 
 ## Ways to start a POSIX program
 
@@ -264,8 +300,8 @@ only for names that are listed. A general way was not found. This says nothing a
   PIF does not answer it, so it stays a question of its own in M2.
 - Whether the buffer protection of the compiler works in a program with subsystem 7.
 - Whether `fork` still works with several threads, a C library and the other protections of the compiler.
-- How a thread that computes can be interrupted. SUA uses the same steps for it. A documented candidate is `QueueUserAPC2` with a special APC.
-- Whether SUA on Windows 8 also gets the wrong result from an interrupted wait. This needs the reference VM.
+- How a program can hold back a special APC while it is in a protected section or in a handler.
+- Whether SUA on Windows 8 also gets the wrong result from an interrupted wait or system call. This needs the reference VM.
 - Whether way 3 really works for a program with subsystem 7. A test changes the registry, so it needs the owner's approval.
 - Whether a server under another name really starts and registers. A test changes the Session Manager's configuration, so it needs a
   disposable Windows 11 machine and the owner's approval.
@@ -277,8 +313,9 @@ only for names that are listed. A general way was not found. This says nothing a
 
 Three directions are open. The owner decides.
 
-1. **On this computer, without changing settings:** interrupt a thread that computes and so never waits, and then receive a fault, from the
-   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone), with programs of subsystem 7. Signals need both. [`fork`](#tested-fork) and the [interruption of a wait](#tested-interruption) are done.
+1. **On this computer, without changing settings:** receive a fault of a program with subsystem 7 in the server, from the
+   [M1 report](../../milestones/M1-REPORT.md#recommended-next-milestone). It is the last probe of that list for signals. [`fork`](#tested-fork) and both
+   [interruptions](#tested-interruption-of-a-thread-that-computes) are done.
 2. **On this computer, by reading code:** how an unchanged Windows program could reach PIF. So far, only way 3 is known.
 3. **On a disposable Windows 11 machine:** the registration of a server under another name, in the list `Optional`, and way 3. This changes
    settings of Windows, so it needs the owner's approval.
