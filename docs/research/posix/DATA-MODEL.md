@@ -108,7 +108,8 @@ These follow from the measurements. How often they occur in real software is UNK
 ## Clang targets for Windows
 
 Checked with the front end of Clang 20.1.8, through the `clang-tidy` that comes with Visual Studio. No Clang
-compiler is installed, so nothing was compiled, linked or run.
+compiler was installed then, so nothing was compiled, linked or run. The compiler, also 20.1.8, is installed now. Its built-in macros give the same sizes for the
+three Windows targets (OBSERVED on 2027-01-01). Still nothing was compiled.
 
 | Target | `long` | `wchar_t` | `long double` | `va_list` | Default calls | Macros |
 | --- | --- | --- | --- | --- | --- | --- |

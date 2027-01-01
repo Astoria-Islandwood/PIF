@@ -80,13 +80,17 @@ M2, step 8 is accepted by the owner on 2027-01-01. The first review confirmed th
 first point where it looks at the subsystem. The places before it [go by the name or the kind of file](research/windows11/SUBSYSTEM-ENTRY.md#where-createprocess-starts-something-else). For an unchanged `CreateProcess` and a real POSIX image, the code shows only
 candidates for single names: the registry value `Debugger`, and an app execution alias, which needs an installed package. Neither has started PIF. The shell has two places that do not depend on the name, but they serve only some starts through the shell. Nothing was tested.
 
+M2, step 9 is accepted by the owner on 2027-01-01 as a research plan: the [plan for the registration test](research/windows11/REGISTRATION-TEST-PLAN.md). **Running it is not approved.** **The check for the plan corrected step 1. By the code of build 26300, the Session Manager ends a server from `Optional`
+right after the wait for its registration has succeeded, and asks for a protected process for a server from `Required`.** So PIF is not expected to stay registered on this build (INFERRED). Whether it can is open until the test. The first review confirmed the reading.
+All seven findings, M2-REG-01 to -07, are closed. Nothing was run. The final goal is unchanged.
+
 ## Next tasks
 
-1. M2: the work is paused after step 8. The owner [chooses the next step](research/windows11/SUBSYSTEM-ENTRY.md#proposed-next-step). M2 asks how
+1. M2: the work is paused after step 9. The owner decides about the [registration test](research/windows11/REGISTRATION-TEST-PLAN.md), its machine and the downloads. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
-2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md) requires may use Clang. Clang 20.1.8 is now
-   installed with Visual Studio 2026, which the text of ADR-001 does not say yet. The data model (Q10) must be settled before M3
+2. Owner: decide whether the tests that [ADR-001](decisions/ADR-001-DATA-MODEL.md#proposed-order-of-the-tests) requires may use Clang 20.1.8, which is
+   installed with Visual Studio 2026. Group T1 should come first. It needs no download, and the reviewer recommends it too. The data model (Q10) must be settled before M3
    fixes any public type. M1 does not depend on it.
 
 ## Check again after all milestones
@@ -622,3 +626,51 @@ M2-ENTRY-03: the text on hooks now names the policy, the flag and the hook that 
 **Lesson.** "Present in the code" is not "works". Write *candidate* until a program has shown it, and use the same word in the table, the summary and the open points.
 
 **Open.** Whether a server registers, and whether the `Debugger` value works for subsystem 7. Both need a disposable Windows 11 machine and the owner's approval.
+
+### 2027-01-01, twenty-third session: M2, step 9
+
+**Completed.** Step 8 was pushed (`ff7e366`). The owner asked for the registration test, its plan and the choices for the data model tests. The plan is in [REGISTRATION-TEST-PLAN.md](research/windows11/REGISTRATION-TEST-PLAN.md), and the order of the
+data model tests in [ADR-001](decisions/ADR-001-DATA-MODEL.md#proposed-order-of-the-tests), which stays Proposed.
+
+**Main finding (static).** While the predictions were written, the code after a successful registration was read for the first time. In `Optional`, it ends the server and removes the record. Windows 8 keeps the server at this place. In `Required`, the
+server is started as a protected process. Both were checked in the assembly code, and the jump and the called function also directly in the bytes of the file. [SUBSYSTEM-ENTRY.md](research/windows11/SUBSYSTEM-ENTRY.md#registration) is corrected.
+
+**Tests.** None. No setting was changed, no machine was made, and nothing was downloaded. Clang was only asked for its version and its built-in macros.
+
+**Lesson.** Read a path to its end, also the part after the success. "The steps to register are there" hid what follows them. Writing exact predictions for a test found this before the test did.
+
+**Open.** Everything in the plan, above all whether the machine will have the same `smss.exe`.
+
+### 2027-01-01, twenty-fourth session: M2, step 9, first review
+
+**Result of the review.** The reading of the code is confirmed. The plan went back with five findings. All five were checked against the code and accepted:
+
+| Finding | Correction |
+| --- | --- |
+| M2-REG-01, high: the observer could miss a server that ends at once | It now records the kernel's own start and end events. Two controls of 20 trials each have to pass before the main case. A trial with a gap is inconclusive |
+| M2-REG-02, high: the signs did not prove a registration | Five points are scored separately. "Registered and kept" needs a later handoff. New case R11: a callback that fails |
+| M2-REG-03, high: runs on the host, hidden setup, no stop rule | Programs are only built on the host. The scheduled task is in the approval list. Rules say when to stop |
+| M2-REG-04, medium: C3 cannot stand for `Required` | Said clearly. Error 577 is only a prediction |
+| M2-REG-05, medium: cases R5, R7, R9 and R10, starting states | Each case names its requester and session, each variant its own name, each repetition its starting state |
+
+**Found while checking (static, assembly code).** After a failed callback, the Session Manager goes on exactly as after a good one. And the handle that it closes twice can have been given to something else in between (INFERRED), so each main trial needs a new start of Windows. The plan had called this harmless.
+
+**Matching Windows.** The host's build 26300.10253 is the latest public build of version 26H2 on Microsoft's pages. Nothing was downloaded.
+
+**ADR-001.** A single failure in T1 is a result about one Clang target. It does not reject LP64 by itself.
+
+**Tests.** None. No setting was changed.
+
+**Lesson.** Before a sign is used in a test, ask which wrong case would give the same sign, and add that case as a control.
+
+**Second review.** M2-REG-01 to -05 are closed, and the five scored points and the approval list are confirmed. Two findings were checked and accepted:
+
+- **M2-REG-06, high.** The plan called a server that still exists at the reply unexpected. But the Session Manager replies after it has asked for the end (static), and such a request returns before the process is gone (documented). The plan now records the order of events and allows 5 seconds. A handoff
+  that reaches the server proves only that moment. Its later end is reported separately.
+- **M2-REG-07, medium.** A refused start and a missing event are now two results. R3 now says that it can miss a server that started and ended while Windows started.
+
+Nothing was run.
+
+**Third review.** M2-REG-06 and -07 are closed. One wording correction is worked in: the results table now has the same exception as the stop rule for a caller that Windows does not record.
+
+**Lesson.** A result table needs a row for each order in which the events can come, not only for each final state.

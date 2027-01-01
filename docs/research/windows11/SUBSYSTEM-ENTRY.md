@@ -1,17 +1,19 @@
 # Registration and program start on Windows 11
 
-M2, steps 1 to 8. Date: 2027-01-01. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
+M2, steps 1 to 9. Date: 2027-01-01. Question Q9: by which way can Windows 11 register PIF as a subsystem and start POSIX programs
 through it? SUA on Windows 8 is the reference.
 
 "Static" means OBSERVED in the code of one build. "Tested" means that a program showed it on this build. Step 1 only read code. Step 2
 tested the [start of a program](#tested-start), step 3 a [handoff through a server](#tested-handoff), step 4 [`fork`](#tested-fork),
 step 5 the [interruption of a wait](#tested-interruption), step 6 the [interruption of a thread that computes](#tested-interruption-of-a-thread-that-computes), and step 7
-[faults](#tested-faults). Step 8 read [how an unchanged Windows program could reach PIF](#where-createprocess-starts-something-else). **No setting of Windows was changed.**
+[faults](#tested-faults). Step 8 read [how an unchanged Windows program could reach PIF](#where-createprocess-starts-something-else). Step 9 read the registration again for a
+[test plan](REGISTRATION-TEST-PLAN.md) and **corrected step 1**. **No setting of Windows was changed.**
 
 ## Result
 
-1. **Registration: unproven.** The check that drops `Posix` does not match other names, so a server named `PIF`, for example, could get
-   past it (INFERRED). The code behind it still contains the steps to start and register a server. **No server was registered in a test.**
+1. **Registration: open. On this build, the server is not expected to stay (INFERRED).** The check that drops `Posix` does not match other names, so a server named `PIF`, for example, could get
+   past it (INFERRED). But the code behind it does not keep such a server (static). From `Optional`, the Session Manager **asks for the end of the server right after the wait for its registration has succeeded**. From `Required`, it asks for a protected process, which by the documentation needs a
+   signature that only Microsoft gives. **No server was registered in a test.**
 2. **Program start: closed in `CreateProcess`, open below it (tested).** A tiny program with subsystem 7 runs if it is started with a
    native call. `CreateProcess` refuses the same program, after the kernel has created its process.
 3. **Registration does not repair the start.** In Windows 11, `CreateProcess` does not ask the Session Manager. These are two
@@ -19,7 +21,7 @@ step 5 the [interruption of a wait](#tested-interruption), step 6 the [interrupt
 
 Three things need separate proof for candidate A:
 
-- that a server under another name really registers: **open**,
+- that a server under another name really registers and stays: **open, and not expected on this build**,
 - that a program with subsystem 7 really runs: **shown for a tiny program**, also with data passed through a [test server](#tested-handoff) and with [`fork`](#tested-fork),
 - **that Windows passes such a program to the server.** No general way was found in `CreateProcess`, only [candidates by name](#ways-to-start-a-posix-program). None has started PIF in a test. A registration alone does not give it.
 
@@ -49,33 +51,41 @@ flowchart TD
     R["Entry under Session Manager\SubSystems"] --> N{"Name is exactly Posix?"}
     N -- yes --> X["Dropped"]
     N -- no --> L{"In which list?"}
-    L -- Required --> Q["Started in every session,<br/>before the session's first command"]
+    L -- Required --> Q["Started in every session as a protected process,<br/>before the session's first command"]
     L -- Optional --> O["Waits for message 4<br/>from an administrator or SYSTEM"]
     O --> S["Started for the session of the caller"]
     Q --> C["Server connects and names<br/>its port and its image type"]
     S --> C
     C --> T{"Type already present<br/>in this session?"}
     T -- yes --> F["Refused"]
-    T -- no --> G["Registered"]
+    T -- no --> G["Session Manager connects back<br/>and marks the server as ready"]
+    G --> K{"From which list?"}
+    K -- Required --> Z["Stays"]
+    K -- Optional --> E["Ended by the Session Manager"]
 ```
 
 | Property | Windows 11 | Compared with Windows 8 |
 | --- | --- | --- |
 | Name | Only `Posix`, in this exact spelling, is dropped | Windows 8 has special rules for `Posix` and `Os2`. Both rules are gone |
 | `Required` | The Session Manager starts one server **for each session** and waits until it registers or ends | For `Posix`, Windows 8 asked the first Session Manager to start it, and `PosixSingleInstance` could limit it to one |
+| `Required`, signature | The server is started as a **protected process**. [Documented](https://learn.microsoft.com/windows/win32/procthread/process-creation-flags): this needs a special signature that is not available for programs of others. So a server of PIF would be refused (INFERRED) | The code has no such step |
 | `Required`, session 0 | The Session Manager marks the server as a **critical process**. Windows stops if such a process ends | The Session Manager does not mark subsystem servers |
 | `Required`, failed start | The start of the session fails. If an initial session fails before its core processes run, **the Session Manager stops Windows** | Not compared |
-| `Optional` | Started by message 4, for the session of the caller. **Not marked as critical** | Present |
+| `Optional` | Started by message 4. The server is noted under the session of the caller, but nothing in the code moves it there. It probably runs in session 0, so that only a caller in session 0 can get it registered (INFERRED). **Not marked as critical** | Present |
+| `Optional`, after the registration | **The Session Manager ends the server and removes its record**, as it does after an error. This looks like an error in Windows (INFERRED) | The server stays |
+| Failed callback, both lists | The Session Manager connects back to the port of the server. If this fails, it notes the error, but **still marks the server as ready**. So a successful wait does not prove a completed callback | Not compared |
 | Who can send message 4 | The port of the Session Manager admits only Administrators and SYSTEM | The same. So a program of an ordinary user could not start the server on demand (INFERRED) |
 | Who can register | A process that the Session Manager started itself. It is recognized by its process number | The same rule |
 | Image type | Any number except 0. **7 is not treated differently** | Also no rule for 7 |
 | Second server of the same type | Refused in the same session | The same on the ordinary path |
 | Kind of image | A server with subsystem 1 (native) starts directly. One with subsystem 2, like `psxss.exe`, first has to be admitted by the Windows subsystem of the session. So the entry `Windows` must start before it | The same two cases |
 
-All rows are static. The name filter, the flags, message 4, the recognition by process number and the type were checked in the
-assembly code.
+All rows are static. The name filter, the flags, the failed callback, message 4, the recognition by process number, the type, the end of a server from `Optional` and the request for a
+protected process were checked in the assembly code.
 
-**`Optional` is the safer list for any test.** An error in `Required` could leave a machine that does not start.
+**Correction of 2027-01-01.** Step 1 read how a server starts and registers, but not what follows in `Optional`, and it missed the protected process in `Required`. Both are now in the table.
+
+**`Optional` is the safer list for any test.** An error in `Required` could leave a machine that does not start. The [test plan](REGISTRATION-TEST-PLAN.md) uses only `Optional`.
 
 What registration gives: the Session Manager knows the server and its port. In the top level of `System32`, only `ntdll.dll`,
 `smss.exe`, `csrsrv.dll`, `lsm.dll` and `container.dll` contain the names of the calls to the Session Manager. **`KernelBase.dll` and
@@ -399,18 +409,18 @@ The shell is the part of Windows behind Explorer and `ShellExecuteEx`. Everythin
 - Whether SUA on Windows 8 also gets the wrong result from an interrupted wait or system call. This needs the reference VM.
 - Whether way 3 or way 7 really starts PIF for a program with subsystem 7. Way 3 needs a change of the registry, way 7 an installed package, so both need the owner's approval.
 - Whether a starter under way 3 can find the requested file if the caller gives the path and the command separately. By the code, it [cannot know it for certain](#the-value-debugger).
-- Whether a server under another name really starts and registers. A test changes the Session Manager's configuration, so it needs a
+- Whether a server under another name really starts and registers, and whether it is then ended, as the code says. A [test](REGISTRATION-TEST-PLAN.md) changes the Session Manager's configuration, so it needs a
   disposable Windows 11 machine and the owner's approval.
-- In which session a server from `Optional` runs, and with which rights.
+- In which session a server from `Optional` runs, and with which rights. Session 0 is expected (INFERRED).
 - Whether a server that is an ordinary Windows service can do the same work without registration.
-- Other builds of Windows 11.
+- Other builds of Windows 11. The end of the server after its registration could be limited to some of them.
 
 ## Proposed next step
 
 The reading is done. Three directions are open. The owner decides.
 
 1. **On a disposable Windows 11 machine: the registration of a server under another name**, in the list `Optional`. It tests the native subsystem directly. This changes settings of Windows, so it needs the owner's approval and such a
-   machine. **Recommended**, also by Codex. The value `Debugger` (way 3) can follow on the same machine. It answers another question, the start by name, and has to include a caller that gives the path and the command separately.
+   machine. The [plan](REGISTRATION-TEST-PLAN.md) is written and was revised after its first review. **It predicts that the server does not stay.** A matching Windows [looks available](REGISTRATION-TEST-PLAN.md#a-matching-build). The value `Debugger` (way 3) can follow on the same machine. It answers another question, the start by name, and has to include a caller that gives the path and the command separately.
 2. **On this computer, without a setting:** a small Windows program for each POSIX program (way 6), together with the test server. It would show what an unchanged caller gets: exit code, standard handles and arguments. This is an intermediate step,
    not the goal.
 3. **With the rights of the system:** whether the [exception port](#tested-faults) works. The test would have to run as LocalSystem, for example as a service for a short time. This changes the configuration of a computer, so it needs the owner's

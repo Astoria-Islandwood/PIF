@@ -36,7 +36,7 @@ which the headers do not support unchanged.
 
 | Criterion | A. LLP64 | B. Clang LP64 target | C. Dual ABI |
 | --- | --- | --- | --- |
-| Works with installed tools | Yes | No. Clang is not installed | Backend yes, application side no |
+| Works with installed tools | Yes | Not tested. Clang 20.1.8 is installed since December 2026 | Backend yes, application side not tested |
 | UNIX source that assumes LP64 | Must be patched. Failures can be silent | Compiles with the expected widths | Same as B |
 | POSIX.1-2024 environments on x64 | Matches none | Widths can match `LP64_OFF64` | Widths can match `LP64_OFF64` |
 | Use of Windows headers and DLLs | Direct | Difficult in application code | Direct in the backend only |
@@ -96,7 +96,25 @@ These rules must be written out in full before any boundary call is defined:
 | Build a small text tool, an archiver and a process-heavy tool under LLP64 and LP64, and count patches and failures | How large is the benefit of LP64? | LLP64 needs few patches |
 | Measure direct calls, conversion alone and whole file operations, against a budget agreed beforehand | Is the split affordable? | The cost dominates common calls |
 
-The tests that involve LP64 code need a Clang compiler, whose installation needs the owner's approval.
+The tests that involve LP64 code need a Clang compiler. Clang 20.1.8 came with Visual Studio 2026. Its use for these tests needs the owner's
+approval. Of the [targets for Windows](../research/posix/DATA-MODEL.md#clang-targets-for-windows) that were checked, one gives LP64.
+
+### Proposed order of the tests
+
+Proposed on 2027-01-01. Nothing was run. All groups can run on the host without a change of its settings.
+
+| Group | Tests of the table | Needs | What it decides |
+| --- | --- | --- | --- |
+| **T1. Objects and boundary** | The first four | Permission to use Clang. Only own code, no download | Whether this Clang target and MSVC exchange data reliably. **First, because the other groups depend on it** |
+| **T2. C++** | Unwinding | T1 | Whether C++ programs are practical |
+| **T3. Real programs** | The three tools | Permission to download their sources, and a check of their licences. The LP64 side also has **no C library yet**, so at first only compiling and counting patches is possible. Running them needs a small library, or M3 | Whether LP64 is worth the work |
+| **T4. Cost** | The measurements | T1, and a budget that is agreed beforehand | Whether the split is affordable |
+
+T1 alone cannot accept this ADR, and a single failure in it cannot reject LP64:
+
+- Only one Clang target gives LP64 here. A failure is first a result about **this target and this version**, and its cause has to be found.
+- The variadic calls are a diagnostic. [The boundary](#boundary-contract) does not use them, so their failure does not count against the proposal.
+- Option A, the fallback, is proposed only if fixed calls or the conversion of values cannot be made reliable, and no other practical way to build the LP64 side is found.
 
 ## Questions and the reviewer's answers
 
