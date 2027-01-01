@@ -87,12 +87,15 @@ All seven findings, M2-REG-01 to -07, are closed. Nothing was run. The final goa
 Data model, group T1 of [ADR-001](decisions/ADR-001-DATA-MODEL.md#result-of-t1), is accepted by the owner on 2027-01-01. The reviews found gaps in the test (T1-01 to -08). The first seven are closed by Codex. T1-08, low, is corrected and was not checked again. The test [`lp64-boundary`](../tests/abi/lp64-boundary/README.md) passed on the host on 2027-01-01. **Code from the installed Clang 20.1.8 with a `long` of 8 bytes and code from MSVC
 with a `long` of 4 exchange data correctly through an interface with fixed widths.** The target needs unwind tables to be turned on, and a stack helper that MSVC does not have. ADR-001 stays Proposed: C++, real programs and cost (T2 to T4) are open. The test does not use subsystem 7.
 
+For group T2, C++ exceptions, there is a [plan](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) in four stages. It was reviewed, and T2-PLAN-01 to -05 are corrected. **Stage 1 is accepted by the owner on 2027-01-02. All seven findings about the reader, T2-S1-01 to -07, are closed: the [test](../tests/abi/lp64-exceptions/README.md) passed on the host on 2027-01-01.** It compiles, links with stubs and reads. Nothing that it builds is started, so no exception was run yet.
+The tables are right, but only with the option `-fseh-exceptions` and the linker `lld-link -lldmingw`. The linker of MSVC refuses C++ objects with inline functions that need a table. `thread_local` is refused.
+
 ## Next tasks
 
 1. M2: the work is paused after step 9. The owner decides about the [registration test](research/windows11/REGISTRATION-TEST-PLAN.md), its machine and the downloads. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
-2. Data model: T1 is accepted. Next in the order is [T2](decisions/ADR-001-DATA-MODEL.md#proposed-order-of-the-tests), C++ exceptions. It was not studied yet. The data model (Q10) must be settled before M3
+2. Data model: T1 is accepted. Next in the order is T2, C++ exceptions. Stage 1 of the [plan](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) is accepted, and the work is paused before stage 2. Before stage 2 starts a program, the reader needs [two additions](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md#result-of-stage-1). Stages 2 and 3, and the program for SUA, each need the approval of the owner. The data model (Q10) must be settled before M3
    fixes any public type.
 
 ## Check again after all milestones
@@ -746,3 +749,49 @@ Four broken copies are new, now 50. The old test had accepted three of them.
 **Lesson.** A search for gaps has to cover every receiver of the test. List them first.
 
 **Accepted.** The owner accepted T1 on 2027-01-01 and asked for a study of T2 without tests. ADR-001 stays Proposed.
+
+### 2027-01-01, twenty-sixth session: plan for group T2
+
+**Completed.** T1 was pushed (`de73d8b`). On the owner's request, C++ exceptions were studied by reading, and a [plan for T2](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) was written. Nothing was compiled, run, downloaded or installed.
+
+**Found in the public source of LLVM 20.1.8 and in Microsoft's documents**
+
+- By default, this target names a personality function that does not fit the tables of Windows. The option `-fseh-exceptions` should correct it.
+- An exception that nobody catches needs a last handler at the start of each thread. Without it, Windows ends the program before `std::terminate` is called.
+- A C++ exception is also a Windows exception. A handler or a debugger that receives faults for PIF has to let it pass.
+- The libraries of LLVM cannot be built for the LP64 side now. So the plan uses a small run-time library, written for the test.
+
+**Open.** The plan has three stages for approval now: compile and read, exceptions on the LP64 side, and the boundary. A fourth one, with subsystem 7, needs its own approval. A short C++ program on SUA could show the original behaviour.
+
+### 2027-01-01, twenty-seventh session: corrected plan and stage 1 of T2
+
+**Completed.** Codex reviewed the plan and recommended stage 1 only; the owner agreed and asked to go slowly. All five findings were correct. The plan now has a clear stop after stage 1, a proof for each call of `terminate`, two cases for types in DLLs, results on both sides of the boundary, and claims only about the library that was read.
+What C++ requires and what SUA did are in separate columns. Then stage 1 was done with the new test `lp64-exceptions`.
+
+**Found**
+
+- The linker of MSVC refuses objects with inline functions that need a table. The linker of LLVM accepts them, but drops their tables without a warning, unless `-lldmingw` is given.
+- LLVM 20 has a defect in the names of these sections for this target. It can leave an entry for a removed function in the table. With a function above 4096 bytes, this entry covers real code.
+- Two private classes with the same spelling in two DLLs have the same type name. A library that compares only names would mix them up.
+- `-femulated-tls` is already the default for this target and does not help `thread_local`.
+
+**First review of stage 1 (T2-S1-01 to -04).** All four findings were reproduced before anything was changed: the reader passed three damaged files and ran forever on a fourth. The cause was one weakness: it hardly compared the tables with the code. Now the instructions decide what has to be there. The handler is checked for each call, the whole range of each entry, the unwind codes, the landing pads, and both DLLs.
+Each finding has a permanent broken copy. One older copy did not do what its name said and is corrected.
+
+**Second review of stage 1 (T2-S1-05 and -06).** Codex closed the first four for their original cases, and found three kinds of damaged files that still passed: an address correction for a zero or a second one for a type, the entry at address 0 behind another one, and this entry with the data of another function. All were reproduced at both levels before the change.
+Two more gaps of the same kind were found while checking: nobody read the records that describe the types, and the operators of PowerShell 7 ignore control characters, so two different lines could count as equal. Now the whole table of address corrections is checked in both directions, the order includes the entries at address 0, a removed entry has to say the same as the copy that was kept, and the type records are in the expected lines. These lines were written before the first run, and were right.
+
+**Third review of stage 1 (T2-S1-07).** Codex closed T2-S1-05 and -06, and found that a `throw` with the wrong type still passed, because the reader checked the addresses that the linker fills in only for calls and jumps. This was reproduced at both levels, also with a wrong destructor.
+Now every such address in the code is checked, and all data of the objects are compared with the finished file in the same way, including the list of constructors. The entry point and the exports of the DLLs are in the expected lines. To look for more, each byte of four whole files was changed once.
+
+**Checked.** The test passes in PowerShell 7 and 5.1, and 72 broken copies are rejected for the right reason. The handlers of 191 calls were predicted from the source and the list of calls, and they agree with the file and with the assembly text of the compiler. Of 14880 inverted bits in the tables of functions, 740 are not noticed, and of 6624 in the areas of the second review, 124. These change nothing. Of 19456 changed bytes in whole files, 11835 are not noticed. They are in the headers, in fill bytes, in the stubs and in tables that nothing uses; see the [list](../tests/abi/lp64-exceptions/README.md#check-of-the-test-itself).
+
+**Lesson.** A bit test shows only gaps in the area that it covers. The first one left out the address corrections, the entry at address 0 and the type records, and the gaps were there. After the next one, the gap was in the code, so the last test covers whole files.
+
+That two files can be linked proves little. The finished file has to be read, and compared with something that does not come from the same tables. A list of what is missed is a list of work, not only a limit to write down.
+
+**Fourth review of stage 1, 2027-01-02.** Codex closed T2-S1-07 and recommended accepting stage 1, then a pause. It added one point: not all of the bytes that are not noticed are harmless. With another machine type in the file header, the file still passes. This is outside the acceptance of stage 1. Before stage 2 starts a program, the reader has to check for x64, and has to compare the code and the data of the test library.
+
+**Not done.** No exception was run, nothing was downloaded, the VM was not used. ADR-001 stays Proposed.
+
+**Accepted.** The owner accepted stage 1 on 2027-01-02. Stages 2 to 4, the program for SUA and every download still need their own approval.

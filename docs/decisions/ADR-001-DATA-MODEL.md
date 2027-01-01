@@ -80,7 +80,7 @@ These rules must be written out in full before any boundary call is defined:
 
 - PIF needs its own headers for applications. They cannot include the Windows headers.
 - Application code and backend code must be separate modules with separate headers.
-- Applications depend on a second compiler, which must be packaged or documented.
+- Applications depend on a second compiler, and for C++ also on a [second linker](#first-stage-of-t2). They must be packaged or documented.
 - A 32-bit application model is not covered. POSIX allows ILP32, and SUA offered it. This needs its own decision.
 - The size of `wchar_t` is open: 2 bytes in SUA and on Windows, 4 on conventional UNIX.
 
@@ -100,12 +100,12 @@ The tests that involve LP64 code need a Clang compiler. Clang 20.1.8 came with V
 
 ### Proposed order of the tests
 
-Proposed on 2027-01-01. T1 is done, the others were not started. All groups can run on the host without a change of its settings.
+Proposed on 2027-01-01. T1 is done. Of T2, only the first stage is done. T3 and T4 were not started. All groups can run on the host without a change of its settings.
 
 | Group | Tests of the table | Needs | What it decides |
 | --- | --- | --- | --- |
 | **T1. Objects and boundary** | The first four | Done, with own code and the installed Clang | Whether this Clang target and MSVC exchange data reliably. **First, because the other groups depend on it** |
-| **T2. C++** | Unwinding | T1 | Whether C++ programs are practical |
+| **T2. C++** | Unwinding | T1. [Planned](../research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) in four stages. Stage 1, which only compiles and reads, [is done](#first-stage-of-t2). No exception was run | Whether C++ programs are practical |
 | **T3. Real programs** | The three tools | Permission to download their sources, and a check of their licences. The LP64 side also has **no C library yet**, so at first only compiling and counting patches is possible. Running them needs a small library, or M3 | Whether LP64 is worth the work |
 | **T4. Cost** | The measurements | T1, and a budget that is agreed beforehand | Whether the split is affordable |
 
@@ -122,12 +122,22 @@ Three reviews found wrong programs that it accepted. The test is corrected, and 
 
 | Question | Result |
 | --- | --- |
-| Does the target produce usable Windows objects? | Yes. The linker of MSVC joins them into a program and into a DLL, and a Windows debugger shows names, lines and values. The target needs [three things](../../tests/abi/lp64-boundary/README.md#what-the-lp64-target-needs) that PIF would have to supply or set |
+| Does the target produce usable Windows objects? | Yes, for the C code of this test. The linker of MSVC joins them into a program and into a DLL, but [not if C++ inline functions are in them](#first-stage-of-t2). A Windows debugger shows names, lines and values. The target needs [three things](../../tests/abi/lp64-boundary/README.md#what-the-lp64-target-needs) that PIF would have to supply or set |
 | Do the calling conventions agree? | Yes, for all tested fixed calls, structures, results and callbacks in both directions, with and without optimization. The variadic calls worked too, but stay outside the boundary |
 | Is the conversion correct? | Yes, for negative and large times and for sizes above 4 GiB. A copy of the bytes in place of a conversion gave wrong nanoseconds |
 | Are errors refused without a partial change? | Both sides rejected the tested invalid inputs, and the stored data matched the copies made before each call. Each side checks everything before it changes anything |
 
 So nothing in T1 speaks against options B and C. It does not show that LP64 is worth its cost, or that C++, a C library or a program with subsystem 7 works with this target. **The status stays Proposed.**
+
+### First stage of T2
+
+On 2027-01-01, C++ code was compiled and linked, and its exception tables were read from the finished files. Nothing was started. The test is [`lp64-exceptions`](../../tests/abi/lp64-exceptions/README.md) (OBSERVED, Clang 20.1.8):
+
+- The tables are right, with the option `-fseh-exceptions` and the linker `lld-link -lldmingw`.
+- **The linker of MSVC refuses C++ objects with inline functions that need a table.** So option B needs a second linker for applications, not only a second compiler. Both come with Visual Studio 2026.
+- `thread_local` is refused with every option that was tried. This is a real gap for C++ programs, and for C programs with `_Thread_local`.
+
+Whether an exception can be thrown and caught is still open.
 
 ## Questions and the reviewer's answers
 

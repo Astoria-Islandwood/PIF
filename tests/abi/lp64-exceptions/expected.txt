@@ -1,0 +1,83 @@
+A1 option none: long 8, exceptions 199711, __SEH__ no, personality __gxx_personality_v0
+A1 option -fseh-exceptions: long 8, exceptions 199711, __SEH__ 1, personality __gxx_personality_seh0
+A3 C++, no option: refused, thread-local storage is not supported for the current target
+A3 C++, -femulated-tls: refused, thread-local storage is not supported for the current target
+A3 C, no option: refused, thread-local storage is not supported for the current target
+A3 C, -femulated-tls: refused, thread-local storage is not supported for the current target
+A4 main: section .ctors, calls __main
+A4 main with -ffreestanding: section .ctors, no main
+A5 throw_int: _ZTIi __cxa_allocate_exception __cxa_throw
+A5 throw_class: _Unwind_Resume _ZTVN10__cxxabiv117__class_type_infoE __cxa_allocate_exception __cxa_free_exception __cxa_throw __gxx_personality_seh0
+[O0] A5 catch_int: _Unwind_Resume _ZTIi __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+[O2] A5 catch_int: _ZTIi __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+[O0] A5 catch_class: _Unwind_Resume _ZTVN10__cxxabiv117__class_type_infoE __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+[O2] A5 catch_class: _ZTVN10__cxxabiv117__class_type_infoE __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+A5 catch_all: __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+A5 catch_order: _ZTIi _ZTVN10__cxxabiv117__class_type_infoE _ZTVN10__cxxabiv120__si_class_type_infoE __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+[O0] A5 catch_virtual: _Unwind_Resume _ZTVN10__cxxabiv117__class_type_infoE _ZTVN10__cxxabiv121__vmi_class_type_infoE __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+[O2] A5 catch_virtual: _ZTVN10__cxxabiv117__class_type_infoE _ZTVN10__cxxabiv121__vmi_class_type_infoE __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+[O0] A5 catch_pointer: _Unwind_Resume _ZTIPKc _ZTVN10__cxxabiv117__class_type_infoE _ZTVN10__cxxabiv119__pointer_type_infoE __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+[O2] A5 catch_pointer: _ZTIPKc _ZTVN10__cxxabiv117__class_type_infoE _ZTVN10__cxxabiv119__pointer_type_infoE __cxa_begin_catch __cxa_end_catch __gxx_personality_seh0
+A5 cleanup: _Unwind_Resume __gxx_personality_seh0
+A5 rethrow: _Unwind_Resume _ZSt9terminatev __cxa_begin_catch __cxa_end_catch __cxa_rethrow __gxx_personality_seh0
+A5 no_throw: _ZSt9terminatev __cxa_begin_catch __gxx_personality_seh0
+A5 local_static: _Unwind_Resume __cxa_guard_abort __cxa_guard_acquire __cxa_guard_release __gxx_personality_seh0 atexit
+A5 plain: nothing
+A6 link.exe refuses with LNK1143: rethrow no_throw inline_one inline_two
+A6 lld-link: no warning, but without tables: _Z6in_onei _Z6in_twoi _Z7in_bothi __clang_call_terminate
+A6 imported DLLs: none
+A6 tables.exe: table sorted, all functions that need an entry, places and unwind codes agree with the code, 1 entry for a removed function
+A6 tables.exe starts at never_started, subsystem 3, exports nothing
+A6 throw_int: no handler
+A6 throw_class: __gxx_personality_seh0: __cxa_allocate_exception passes, _ZN6ThrownC1Ei > cleanup (__cxa_free_exception), __cxa_throw passes, __cxa_free_exception passes, _Unwind_Resume passes
+[O0] A6 catch_int: __gxx_personality_seh0: outside > catch _ZTIi (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes, _Unwind_Resume passes
+[O2] A6 catch_int: __gxx_personality_seh0: outside > catch _ZTIi (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes
+[O0] A6 catch_class: __gxx_personality_seh0: outside > catch _ZTI6Thrown (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes, _Unwind_Resume passes
+[O2] A6 catch_class: __gxx_personality_seh0: outside > catch _ZTI6Thrown (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes
+A6 catch_all: __gxx_personality_seh0: outside > catch any (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes
+[O0] A6 catch_order: __gxx_personality_seh0: outside > catch _ZTI6Single _ZTI4Base _ZTIi any (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes, __cxa_begin_catch passes, __cxa_end_catch passes, __cxa_begin_catch passes, __cxa_end_catch passes, __cxa_begin_catch passes, __cxa_end_catch passes
+[O2] A6 catch_order: __gxx_personality_seh0: outside > catch _ZTI6Single _ZTI4Base _ZTIi any (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_begin_catch passes, __cxa_begin_catch passes, __cxa_end_catch passes
+[O0] A6 catch_virtual: __gxx_personality_seh0: outside > catch _ZTI7Virtual (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes, _Unwind_Resume passes
+[O2] A6 catch_virtual: __gxx_personality_seh0: outside > catch _ZTI7Virtual (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes
+[O0] A6 catch_pointer: __gxx_personality_seh0: outside > catch _ZTIPK4Base _ZTIPKc (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes, __cxa_begin_catch passes, __cxa_end_catch passes, _Unwind_Resume passes
+[O2] A6 catch_pointer: __gxx_personality_seh0: outside > catch _ZTIPK4Base _ZTIPKc (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_begin_catch passes, __cxa_end_catch passes
+A6 cleanup: __gxx_personality_seh0: _ZN5GuardC1Ev passes, outside > cleanup (_ZN5GuardD1Ev), _ZN5GuardD1Ev passes, _ZN5GuardD1Ev passes, _Unwind_Resume passes
+A6 rethrow: __gxx_personality_seh0: outside > catch any (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_rethrow > cleanup (__cxa_end_catch), __cxa_end_catch > catch any (__clang_call_terminate), _Unwind_Resume passes, __clang_call_terminate passes
+A6 no_throw: __gxx_personality_seh0: outside > catch any (__clang_call_terminate), __clang_call_terminate no range
+A6 local_static: __gxx_personality_seh0: __cxa_guard_acquire no range, _ZN5GuardC1Ev > cleanup (__cxa_guard_abort), atexit passes, __cxa_guard_release passes, __cxa_guard_abort passes, _Unwind_Resume passes
+A6 plain: no handler
+[O0] A6 _Z7in_bothi: __gxx_personality_seh0: outside > catch _ZTIi (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes, _Unwind_Resume passes
+[O2] A6 _Z7in_bothi: __gxx_personality_seh0: outside > catch _ZTIi (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes
+A6 _Z6in_onei: __gxx_personality_seh0: _ZN5GuardC1Ev passes, outside > cleanup (_ZN5GuardD1Ev), _ZN5GuardD1Ev passes, _ZN5GuardD1Ev passes, _Unwind_Resume passes
+[O0] A6 _Z6in_twoi: __gxx_personality_seh0: outside > catch _ZTIl (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes, _Unwind_Resume passes
+[O2] A6 _Z6in_twoi: __gxx_personality_seh0: outside > catch _ZTIl (__cxa_begin_catch), __cxa_begin_catch passes, __cxa_end_catch passes
+A6 type _ZTI4Base: class, named 4Base
+A6 type _ZTI6Single: one base, named 6Single, base _ZTI4Base
+A6 type _ZTI6Thrown: class, named 6Thrown
+A6 type _ZTI7Virtual: bases, named 7Virtual, flags 0, base _ZTI4Base public virtual -24
+A6 type _ZTIPK4Base: pointer, named PK4Base, flags 1, to _ZTI4Base
+A6 first.dll: table sorted, all functions that need an entry, places and unwind codes agree with the code, 0 entries for a removed function
+A6 first.dll starts at nothing, subsystem 2, exports types
+[O0] A6 first.dll types: __gxx_personality_seh0: _ZL6hiddenv passes, outside > catch _ZTI6Shared _ZTIN12_GLOBAL__N_17PrivateE (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_end_catch > catch any (__clang_call_terminate), __cxa_end_catch > catch any (__clang_call_terminate), _Unwind_Resume passes, __clang_call_terminate passes
+[O2] A6 first.dll types: __gxx_personality_seh0: outside > catch _ZTIZL6hiddenvE5Local (_Unwind_Resume __cxa_begin_catch), outside > catch _ZTI6Shared _ZTIN12_GLOBAL__N_17PrivateE (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch > catch any (__clang_call_terminate), __cxa_end_catch > catch any (__clang_call_terminate), __clang_call_terminate passes, __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_end_catch > catch any (__clang_call_terminate), _Unwind_Resume passes, __clang_call_terminate passes
+[O0] A6 first.dll _ZL6hiddenv: __gxx_personality_seh0: outside > catch _ZTIZL6hiddenvE5Local (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_end_catch > catch any (__clang_call_terminate), _Unwind_Resume passes, __clang_call_terminate passes
+A6 first.dll type _ZTI6Shared: class, named 6Shared
+A6 first.dll type _ZTIN12_GLOBAL__N_17PrivateE: class, named N12_GLOBAL__N_17PrivateE
+A6 first.dll type _ZTIZL6hiddenvE5Local: class, named ZL6hiddenvE5Local
+A6 second.dll: table sorted, all functions that need an entry, places and unwind codes agree with the code, 0 entries for a removed function
+A6 second.dll starts at nothing, subsystem 2, exports types
+[O0] A6 second.dll types: __gxx_personality_seh0: _ZL6hiddenv passes, outside > catch _ZTI6Shared _ZTIN12_GLOBAL__N_17PrivateE (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_end_catch > catch any (__clang_call_terminate), __cxa_end_catch > catch any (__clang_call_terminate), _Unwind_Resume passes, __clang_call_terminate passes
+[O2] A6 second.dll types: __gxx_personality_seh0: outside > catch _ZTIZL6hiddenvE5Local (_Unwind_Resume __cxa_begin_catch), outside > catch _ZTI6Shared _ZTIN12_GLOBAL__N_17PrivateE (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch > catch any (__clang_call_terminate), __cxa_end_catch > catch any (__clang_call_terminate), __clang_call_terminate passes, __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_end_catch > catch any (__clang_call_terminate), _Unwind_Resume passes, __clang_call_terminate passes
+[O0] A6 second.dll _ZL6hiddenv: __gxx_personality_seh0: outside > catch _ZTIZL6hiddenvE5Local (_Unwind_Resume __cxa_begin_catch), __cxa_begin_catch passes, outside > cleanup (__cxa_end_catch), __cxa_end_catch passes, __cxa_end_catch > catch any (__clang_call_terminate), _Unwind_Resume passes, __clang_call_terminate passes
+A6 second.dll type _ZTI6Shared: class, named 6Shared
+A6 second.dll type _ZTIN12_GLOBAL__N_17PrivateE: class, named N12_GLOBAL__N_17PrivateE
+A6 second.dll type _ZTIZL6hiddenvE5Local: class, named ZL6hiddenvE5Local
+A6 windows.dll: table sorted
+A6 encodings: landing pads omitted, types 0x00 or omitted, calls 0x01
+A6 type addresses: all are corrected when the file is loaded
+A7 LP64 side: 8 64 16 0 8 144 16 40 80 16 8 8
+A7 Windows side: 4 64 16 0 8 144 16 40 80 16 8 8
+A7 LP64 side without -fseh-exceptions: 8 32 16 0 8 112 16 40 80 16 8 8
+A8 thread-local storage: a directory, room for the 16 bytes
+A9 first.dll: Shared 6Shared common, Private N12_GLOBAL__N_17PrivateE private, Local ZL6hiddenvE5Local private
+A9 second.dll: Shared 6Shared common, Private N12_GLOBAL__N_17PrivateE private, Local ZL6hiddenvE5Local private

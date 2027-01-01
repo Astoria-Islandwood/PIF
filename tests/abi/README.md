@@ -15,6 +15,7 @@ These files measure the data model and ABI of a compiler. The results are explai
 | `check_runner.sh`, `Test-HostAbiRunner.ps1` | Check that the SUA runner and the Windows runner notice missing or wrong evidence |
 
 The folder [`lp64-boundary`](lp64-boundary/README.md) is a test of its own: LP64 code from Clang and LLP64 code from MSVC exchange data.
+The folder [`lp64-exceptions`](lp64-exceptions/README.md) reads the exception tables of C++ code with an 8-byte `long` from finished files. It starts nothing that it builds.
 
 The C code here is C89 plus `long long`, which is one of the types under test.
 
