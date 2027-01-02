@@ -90,7 +90,7 @@ with a `long` of 4 exchange data correctly through an interface with fixed width
 For group T2, C++ exceptions, there is a [plan](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) in four stages. It was reviewed, and T2-PLAN-01 to -05 are corrected. **Stage 1 is accepted by the owner on 2027-01-02. All seven findings about the reader, T2-S1-01 to -07, are closed: the [test](../tests/abi/lp64-exceptions/README.md) passed on the host on 2027-01-01.** It compiles, links with stubs and reads. Nothing that it builds is started, so no exception was run yet.
 The tables are right, but only with the option `-fseh-exceptions` and the linker `lld-link -lldmingw`. The linker of MSVC refuses C++ objects with inline functions that need a table. `thread_local` is refused.
 
-To ask how SUA x64 handled C++ exceptions, the test [`sua-cpp-exceptions`](../tests/compat/sua-cpp-exceptions/README.md) was written on 2027-01-02. The reviews found seven problems in its checks, T2-SUA-01 to -07. All are closed. The review of the full run found three in the wording, T2-SUA-08 to -10, which are corrected. **The run is accepted by the owner on 2027-01-02.** **The five controls ran twice on the VM and gave the predicted lines. The [second run](../tests/compat/sua-cpp-exceptions/README.md#second-run-the-controls) passed.** In the first one, six self-tests of the script did not fit SUA's `cc` and `sed`. `cc` adds `/EHsc` to every C++ source, so an ordinary SUA program has this model. The script is corrected and now uses only this model. **All cases then ran once, without and with `-O`, and both gave the same [answers](../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers).** After an exception that nobody catches, the program's terminate handler runs on the first thread. On a second thread, the worker's handler recorded nothing, and the parent saw signal 7. Without an own handler, on the first thread, the parent saw exit status 3. `catch(...)` does not catch a bad memory access. Three predictions were wrong.
+To ask how SUA x64 handled C++ exceptions, the test [`sua-cpp-exceptions`](../tests/compat/sua-cpp-exceptions/README.md) was written on 2027-01-02. The reviews found seven problems in its checks, T2-SUA-01 to -07. All are closed. The review of the full run found three in the wording, T2-SUA-08 to -10, and the review of the explanation three more, T2-SUA-11 to -13. They are corrected. **The run is accepted by the owner on 2027-01-02.** **The five controls ran twice on the VM and gave the predicted lines. The [second run](../tests/compat/sua-cpp-exceptions/README.md#second-run-the-controls) passed.** In the first one, six self-tests of the script did not fit SUA's `cc` and `sed`. `cc` adds `/EHsc` to every C++ source, so an ordinary SUA program has this model. The script is corrected and now uses only this model. **All cases then ran once, without and with `-O`, and both gave the same [answers](../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers).** After an exception that nobody catches, the program's terminate handler runs on the first thread. On a second thread, the worker's handler recorded nothing, and the parent saw signal 7. Without an own handler, on the first thread, the parent saw exit status 3. The [code of SUA](../tests/compat/sua-cpp-exceptions/README.md#why-the-two-threads-differ) gives a likely explanation of both (INFERRED). `catch(...)` does not catch a bad memory access. Three predictions were wrong.
 
 ## Next tasks
 
@@ -904,11 +904,11 @@ That two files can be linked proves little. The finished file has to be read, an
 
 **Completed.** One gap in the check of the model was closed: `echo` or `printf` with a whole compiler command was taken for the command. Now a line has to start with the exact path of the compiler. 40 damaged builds are rejected, thirteen copies with a weakened check fail their self-tests, and the unchanged logs of both earlier runs pass. Then the full job ran once, approved by the owner.
 
-**Result** (OBSERVED, two builds with the same lines): see the [table](../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers). Five of eight predictions were right. The three wrong ones are about `std::terminate`: on the first thread the program's own handler ran, and without one the parent saw exit status 3, not a signal. This is consistent with one documented path of Microsoft's [`abort`](https://learn.microsoft.com/cpp/c-runtime-library/reference/abort), if Windows Error Reporting is not invoked. Which function SUA's library calls is UNKNOWN.
+**Result** (OBSERVED, two builds with the same lines): see the [table](../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers). Five of eight predictions were right. The three wrong ones are about `std::terminate`: on the first thread the program's own handler ran, and without one the parent saw exit status 3, not a signal. Which function SUA's library calls was not known then. The thirty-ninth session has a likely answer.
 
 **The job ended with `JOB FAILED` only because of these three predictions.** All controls and all 44 self-tests passed. The VM was the same as before, except for three new entries in its event log.
 
-**Open.** The worker's handler recorded nothing. Whether it was called, and why the two threads differ, is UNKNOWN. Startup code in `libstdc++.a` is only a HYPOTHESIS, because it was not read. B6b has no answer from SUA. What PIF should do is not decided, and ADR-001 stays Proposed. **Not done:** nothing is committed.
+**Open.** The worker's handler recorded nothing. Whether it was called is UNKNOWN. Why the two threads differ was not known then. The thirty-ninth session has a likely reason. B6b has no answer from SUA. What PIF should do is not decided, and ADR-001 stays Proposed. **Not done:** nothing is committed.
 
 ### 2027-01-02, thirty-eighth session: the run on SUA is accepted
 
@@ -919,3 +919,29 @@ That two files can be linked proves little. The finished file has to be read, an
 - **T2-SUA-10:** The plan still listed the run under later approvals. It now records the controls and the full job as done.
 
 **Checked.** The sentences were compared with the raw output. `expected.txt` keeps the original predictions. No code changed and nothing ran on the VM. The owner approved a local commit. **Not done:** nothing is pushed, and stage 2 is not started.
+
+### 2027-01-02, thirty-ninth session: why the two threads of SUA differ
+
+**Completed.** The owner approved the push of `9a93c27`, without `CLAUDE.md`, and reading the startup code without a test. The private copies of `psxdll.dll`, `psxss.exe` and `libstdc++.a` were read. The [result](../tests/compat/sua-cpp-exceptions/README.md#why-the-two-threads-differ) is a likely explanation of both threads:
+
+- **First thread:** the startup code in `libstdc++.a` calls `main` inside an exception filter. For a C++ exception, the filter of the library calls `std::terminate`.
+- **Second thread:** the thread start in `psxdll.dll` has no filter for a program with subsystem 7. It has one only for Win32 programs that use SUA. The server has no rule for the code of a C++ exception. If such an exception reaches it, the default is signal 7 and a report with the number 1016.
+- **Exit status 3:** `abort` in `libstdc++.a` has no call that raises a signal. It calls `exit(3)`.
+
+These parts are CONFIRMED in the code. That together they caused the observed lines is INFERRED. Whether the worker's handler ran, and whether an exception of the first thread reached the server, is UNKNOWN. The finished test program, `libcsafe.a` and the text of the three entries in the event log were not read.
+
+**Predictions.** Six were written before reading. Three held: the entry point and the filter are in `libstdc++.a`, and the handler is stored for each thread. One fits but is not proven: the worker's exception goes to the server. Two held in part. The thread start has a filter, but only for Win32 programs that use SUA. `abort` has no call that raises a signal, but it calls `exit`, not `_exit`.
+
+**Meaning for PIF.** On a second thread, SUA differs from the C++ behaviour in the middle column of the [plan](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md#the-same-questions-to-sua-before-b6-and-c5-are-fixed): the parent saw signal 7, and the own handler recorded nothing. On the first thread, `std::terminate` without an own handler gave exit status 3, not signal 6. Both are observed differences, not verdicts about a standard. Whether PIF keeps or changes them is for the owner to decide.
+
+**Review.** Three findings, all corrected and closed by the re-check:
+
+- **T2-SUA-11:** The explanation of the worker was too certain. That its handler likely never ran is INFERRED. Whether it ran is UNKNOWN.
+- **T2-SUA-12:** The three entries in the event log fit the three worker cases. The job saved only their number, so nothing shows which case made them.
+- **T2-SUA-13:** This page declared that SUA broke the C++ standard. The test uses `pthread_create`, and the rules for SUA's compiler and threads were not checked. The same kind of sentence about `abort` and POSIX is gone too.
+
+Found while correcting: one reason went in a circle. It excluded a filter in an unread `pthread_create`, because the exception had reached the server, which is not proven. And the log holds the line of the worker for two of the three programs only. The re-check corrected one more sentence: the full status `0xC00003F8` is used once in the server code, but the number 1016 alone also occurs there with another meaning.
+
+**A mistake on the way.** `libstdc++.a` (9.4 MB) and `libpsxdll.a` were requested from the VM as one large answer, without asking for the size first. The link was blocked for 12 minutes, and then the answer arrived complete. Both hashes are right, and no file is left on the VM. **Lesson:** ask for the size before a transfer, and split it.
+
+**Not done.** No test ran on the VM. The owner approved committing and pushing the three documents. Stage 2 of T2 is not started.

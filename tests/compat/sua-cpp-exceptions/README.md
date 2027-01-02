@@ -3,7 +3,7 @@
 This test asks what SUA x64 does when a C++ exception is not caught, when it leaves a function that must not throw, and when `catch(...)` meets a bad memory access. It is a historical
 reference, not a proposal for PIF and not a test of the C++ standard. The [T2 plan](../../../docs/research/posix/CPP-EXCEPTIONS-TEST-PLAN.md#the-same-questions-to-sua-before-b6-and-c5-are-fixed) needs the answers.
 
-**State:** written on 2027-01-02, corrected after seven reviews (T2-SUA-01 to -10). The run is accepted by the owner. **The five controls ran twice on the reference VM, with the same result. The [second run](#second-run-the-controls) passed.** In the [first run](#first-run-the-controls), six self-tests of the script did not fit the tools of SUA. **[All cases](#full-run-the-answers) ran once, and five of the eight questions were answered as predicted.** `expected.txt` still holds the predictions as they were written before.
+**State:** written on 2027-01-02, corrected after eight reviews (T2-SUA-01 to -13). The run is accepted by the owner. **The five controls ran twice on the reference VM, with the same result. The [second run](#second-run-the-controls) passed.** In the [first run](#first-run-the-controls), six self-tests of the script did not fit the tools of SUA. **[All cases](#full-run-the-answers) ran once, and five of the eight questions were answered as predicted.** `expected.txt` still holds the predictions as they were written before.
 
 ## Full run: the answers
 
@@ -23,11 +23,43 @@ reference, not a proposal for PIF and not a test of the C++ standard. The [T2 pl
 
 **What this means:**
 
-- **The first thread and a second thread differ** (OBSERVED). The first thread recorded `thrown` and `handler-ran`, and ended with the exit status of the handler. The worker recorded only `thrown`, and the parent saw signal 7. **The worker's handler recorded nothing. The test cannot show whether it was called.** The cause is a HYPOTHESIS: startup code of `libstdc++.a` could have a last handler around `main`, and the start of a thread could have none. That code was not read.
-- **The parent sees exit status 3, not a signal**, after an uncaught exception on the first thread and after a direct call of `std::terminate`, both without an own handler (OBSERVED). This is consistent with one documented path of Microsoft's [`abort`](https://learn.microsoft.com/cpp/c-runtime-library/reference/abort): it ends the process with exit code 3 if Windows Error Reporting is not invoked. Which function the library of SUA calls is UNKNOWN. `abort` in a C program was not tried.
+- **The first thread and a second thread differ** (OBSERVED). The first thread recorded `thrown` and `handler-ran`, and ended with the exit status of the handler. The worker recorded only `thrown`, and the parent saw signal 7. **The worker's handler recorded nothing. The test cannot show whether it was called.** The [code of SUA](#why-the-two-threads-differ) gives a likely explanation (INFERRED).
+- **The parent sees exit status 3, not a signal**, after an uncaught exception on the first thread and after a direct call of `std::terminate`, both without an own handler (OBSERVED). SUA's `libstdc++.a` has an [`abort` of its own](#why-the-two-threads-differ), which calls `exit(3)`. That the test program contains this one is INFERRED. Microsoft documents the same number for one path of its [`abort`](https://learn.microsoft.com/cpp/c-runtime-library/reference/abort), but that one calls `_exit`. `abort` in a C program was not tried.
 - **B6b stays open for SUA**, because its compiler does not know `noexcept`.
 
-**The job ended with `JOB FAILED`, because three predictions were wrong.** Nothing else failed. All 44 self-tests passed, and so did the program with the wrong record. The job removed its directory, no process was left, and the VM was the same before and after. Three entries of the source `SUA` with the number 1016 stay in the event log. They fit the three programs with a second thread (INFERRED). About nine were estimated, because the cases on the first thread were expected to give one too.
+**The job ended with `JOB FAILED`, because three predictions were wrong.** Nothing else failed. All 44 self-tests passed, and so did the program with the wrong record. The job removed its directory, no process was left, and the VM was the same before and after. Three entries of the source `SUA` with the number 1016 stay in the event log. **They fit the three worker cases:** one in each build, and one in the program with the wrong record. The output of that program is not in the log, only the verdict on it. The job saved only the number of entries, so which case made which entry is UNKNOWN. About nine were estimated, because the cases on the first thread were expected to give one too.
+
+## Why the two threads differ
+
+Read on 2027-01-02 in the private x64 files of Windows 8 and its SDK, without a test. The descriptions are original. **They give a likely explanation, not a proof.**
+
+| Point | Result |
+| --- | --- |
+| Start of a second thread in `psxdll.dll` | It directly calls the function that it was given. An exception filter exists there, but only for Win32 programs that use SUA. A program with subsystem 7, like this test, has none (CONFIRMED in the instructions and in the table of handlers) |
+| Start of the first thread in `psxdll.dll` | It calls the entry point of the program, also without a filter (CONFIRMED) |
+| C++ exceptions in `psxdll.dll` | The code of a C++ exception, `0xE06D7363`, does not occur in the file (CONFIRMED) |
+| The server `psxss.exe` | It has no rule for this code. If such an exception reaches it, it takes the default: it selects signal 7 and requests one report in the event log. A bad memory access takes another way, without a report (CONFIRMED in the code) |
+| Number of the report | The full status `0xC00003F8` is used once in the code of the server, in the path that reports the exception. Its low 16 bits match the event number 1016 (CONFIRMED). The event log has three new entries with this number (OBSERVED). That they come from here is INFERRED |
+
+The first thread, in the objects of `libstdc++.a` for x64:
+
+| Point | Result |
+| --- | --- |
+| Around `main` | The startup code calls `main` inside an exception filter. The filter calls a function that can be registered (CONFIRMED) |
+| What is registered | The library has an entry in the table of initializers that registers its own filter for C++ exceptions. This filter calls `std::terminate` for the code `0xE06D7363` (CONFIRMED). That the table runs before `main` is INFERRED: the function for it is in `libcsafe.a`, or another library that was not read |
+| `std::terminate` | It calls the handler of the calling thread, if there is one, and then `abort`. `set_terminate` stores the handler for the calling thread only (CONFIRMED) |
+| `abort` | **It has no call that raises a signal.** It empties the output buffers, sets `SIGABRT` to its default, unblocks it, and then calls `exit(3)` (CONFIRMED for this library only) |
+
+**The first thread (INFERRED, and it fits the observations):** the filter around `main` receives the exception and calls `std::terminate`. A filter runs before the stack is unwound, so no destructor ran before the handler. Without an own handler, `abort` ends the process with exit status 3. In this explanation, no exception of the first thread reaches the server. **Whether one did is UNKNOWN.** Three entries instead of about nine fit the explanation, but do not prove it.
+
+**The worker (INFERRED):** no such filter was found around a thread function, neither in `psxdll.dll` nor in `libstdc++.a`. So the handler that it set likely never ran. **Whether it ran is UNKNOWN.** If the exception reaches the server, the default there gives the signal 7 that the parent saw.
+
+**Limits.**
+
+- Only these objects were read, not the finished test program and not `libcsafe.a`.
+- The SDK library `libpsxdll.a` offers the thread function only as `__pthread_create`. So a `pthread_create` of another library can lie between, and what it does is UNKNOWN.
+- The linker should take `abort` from `libstdc++.a`, which comes first in the command (INFERRED). Another library can have another `abort`, so this says nothing about a C program.
+- By the code of the server, each entry in the event log holds the number of the process and the code of the exception. The entries were not read. They could confirm the code, but they do not name the case.
 
 ## First run: the controls
 
@@ -91,7 +123,7 @@ Each case is a new process, started with `exec`. It writes each event to a pipe.
 | `fault-catch-all`, `fault-catch-all-handler` (C5) | `EHsc`: signal 11, or the handler for `SIGSEGV`. `none` and `EHa`: `catch(...)` catches the fault, and the handler does not run | Documented for Windows. For SUA INFERRED: the program's own exception handling comes before the signal (static) |
 | A short program with `noexcept` | The compiler does not know the word. **Then B6b stays open for SUA** | Documented: new in Visual Studio 2015 |
 
-**The prediction for an exception that nobody catches is the weakest.** `libstdc++.a` of SUA has startup code of its own, which was not read. It could call `std::terminate`. Then the three cases would show signal 6 or the own handler.
+**The prediction for an exception that nobody catches is the weakest.** `libstdc++.a` of SUA has startup code of its own, which had not been read then. If it calls `std::terminate`, the three cases will show signal 6 or the own handler.
 
 **Signal 7 would not prove that `std::terminate` was never called.** The observation is the signal, and whether the own handler recorded something. The explanation stays INFERRED.
 
@@ -134,7 +166,7 @@ On the reference VM, run `job.ps1` in a 64-bit PowerShell. It needs the SUA SDK,
 **What it does on the VM.** It writes only in its temporary directory and changes no setting. `cc` also puts its own temporary files into the directory `tmp` of SUA, as in all earlier tests. It starts only the compiler and its own programs.
 
 - **The end.** The job writes a file `stop`. The script looks for it before each build and run, the program before each case. Then the job waits until no process of its own is left: the shell, everything seen below it, and every program in its directory. **It removes the directory only if it found the shell, and Windows confirms the end of the shell and of every other process that the job found.** The list of processes only helps to find them. The end is confirmed by an open handle, or by error 87 when the job tries to open the process: no process has this ID. Any other error counts as "still running". If the job never found the shell, or if an end is not confirmed after 150 seconds, it says so, leaves the directory with the file `stop` in it, and fails. Then the directory has to be removed by hand. It never ends a process. **Limit:** the job looks every half second. It cannot know a program outside its directory whose parent started and ended between two looks.
-- **One trace can stay.** For an exception code that it does not know, the server writes an entry into the Windows event log (static). The full job left three. Before it, about nine were estimated. The job counts all new entries by source and number, and does not delete them. Step 1 has no uncaught exception, so none are expected.
+- **One trace can stay.** For an exception code that it does not know, the server writes an entry into the Windows event log (static). After the full job, there were three new entries. Before it, about nine were estimated. The job counts all new entries by source and number, and does not delete them. Step 1 has no uncaught exception, so none are expected.
 - The server can write core files when a program ends by a signal. They would be in the temporary directory and are removed with it (INFERRED).
 
 The output shows the commands of `cc`. It belongs in the private research directory, not in this repository.

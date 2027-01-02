@@ -182,11 +182,13 @@ SUA is the [baseline for behaviour](../../PROGRESS.md#current-state). So two thi
 
 | Question | What C++ requires | What SUA x64 did |
 | --- | --- | --- |
-| B6a: nobody catches the exception | `std::terminate` is called. Whether destructors run before that is the choice of the implementation | **First thread:** the own terminate handler runs, and no destructor before it. Without an own handler, the parent sees exit status 3. **Second thread:** the worker's handler recorded nothing, and the parent sees signal 7. Whether the handler was called is UNKNOWN |
+| B6a: nobody catches the exception | `std::terminate` is called. Whether destructors run before that is the choice of the implementation | **First thread:** the own terminate handler runs, and no destructor before it. Without an own handler, the parent sees exit status 3. **Second thread:** the worker's handler recorded nothing, and the parent sees signal 7. Whether the handler ran is UNKNOWN. By the [code of SUA](../../../tests/compat/sua-cpp-exceptions/README.md#why-the-two-threads-differ), it likely did not (INFERRED) |
 | B6b, B6c: `noexcept`, and a throw on the way back | `std::terminate` is called | **B6b has no answer from SUA**, because its compiler does not know `noexcept`. An exception passes through a function with `throw()`, the old form, and can be caught. **B6c:** the own terminate handler runs |
 | C5: a bad memory access inside `catch(...)` | Nothing. It is undefined behaviour | `catch(...)` did not catch it. The program got `SIGSEGV`, or its handler for it ran |
 
 **The right column is OBSERVED with [`sua-cpp-exceptions`](../../../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers), 2027-01-02: one job, two builds, x64, both with the same result.** It is valid for the model `/EHsc`, which SUA's `cc` adds to every C++ source. Writing it showed that the question for C5 was not complete. In Microsoft's compiler, the option `/EH` decides whether `catch(...)` catches a bad memory access. The right column asks for the model that `cc` gives, `EHsc`. The other two are an optional experiment for later. Each build has to prove its model before it is started.
+
+**The second thread of B6a is a difference from the middle column, not a verdict that SUA broke the C++ standard.** The test starts it with `pthread_create` and an `extern "C"` function. The current draft has an explicit rule for an exception that leaves the function of a [`std::thread`](https://eel.is/c++draft/thread.thread.constr). For a thread of another kind, a verdict needs the rules that applied to SUA's compiler and its threads. They were not checked.
 
 Stage 2 can test the middle column without SUA. **What PIF should do in the cases of the right column is fixed only after the measurement.**
 
