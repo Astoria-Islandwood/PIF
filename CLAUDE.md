@@ -55,8 +55,9 @@ maintainability, performance, historical compatibility, portability.
   on each command unless the owner adds the exception globally.
 - Filesystem-semantics tests must run on an NTFS volume, never on D:. See decision 0002.
 - Connection details for the VM, and the tool for reaching it, are in
-  `D:\Projects\PIF-Research\notes\ENVIRONMENT.local.md`. The owner types the password; never enter
-  or store it.
+  `D:\Projects\PIF-Research\notes\ENVIRONMENT.local.md`. With the owner's explicit permission,
+  an agent may use the owner-designated password file to sign in to the reference VM.
+  Never display, log, copy to another file or commit the password.
 - On the VM, work on copies in a temporary directory and remove them afterwards.
 - `tools/inventory/Get-SuaInventory.ps1` runs on the VM and must stay compatible with
   PowerShell 3.0.
