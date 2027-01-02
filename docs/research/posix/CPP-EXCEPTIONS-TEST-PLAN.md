@@ -1,6 +1,6 @@
 # Test plan: C++ exceptions in LP64 code on Windows
 
-Group T2 of [ADR-001](../../decisions/ADR-001-DATA-MODEL.md#proposed-order-of-the-tests). Date: 2027-01-01. Reviewed once by Codex on the same day; the five findings, T2-PLAN-01 to -05, are corrected here. **Stage 1 is accepted by the owner on 2027-01-02**, after its reviews (T2-S1-01 to -07, all closed), see its [result](#result-of-stage-1). Stages 2 to 4, the program for SUA and every download are not approved. ADR-001 stays Proposed.
+Group T2 of [ADR-001](../../decisions/ADR-001-DATA-MODEL.md#proposed-order-of-the-tests). Date: 2027-01-01. Reviewed once by Codex on the same day; the five findings, T2-PLAN-01 to -05, are corrected here. **Stage 1 is accepted by the owner on 2027-01-02**, after its reviews (T2-S1-01 to -07, all closed), see its [result](#result-of-stage-1). **The program for SUA ran completely and is accepted by the owner on 2027-01-02**, see [its answers](#the-same-questions-to-sua-before-b6-and-c5-are-fixed). Stages 2 to 4 and every download are not approved. ADR-001 stays Proposed.
 
 "Source" means read in the public source code of LLVM 20.1.8, the version of the installed Clang. The build in Visual Studio can differ from it, so stage 1 checks these points first.
 Every prediction is INFERRED. Stage 1 confirmed points 1, 2, 3 and 7 for the installed Clang.
@@ -62,7 +62,7 @@ The other way, [`catch(...)` with `/EHs`](https://learn.microsoft.com/cpp/build/
 **7. The name of a type does not always identify it (source).** In a program and its DLLs, the same class has several descriptions at different addresses. So the library of LLVM [compares the names](https://github.com/llvm/llvm-project/blob/llvmorg-20.1.8/libcxx/include/typeinfo#L175-L177) on Windows.
 But two unrelated classes in unnamed namespaces can have the same name, and [nothing in the name](https://github.com/llvm/llvm-project/blob/llvmorg-20.1.8/clang/lib/CodeGen/ItaniumCXXABI.cpp#L3523-L3542) marks them as private. In two DLLs, a library that compares only names would take one for the other. Stage 1 looks at the names, and B9 tests the case.
 
-**SUA.** How its x64 programs handled C++ exceptions is UNKNOWN. Its SDK has a `libstdc++.a` and a header `eh.h` in the style of Microsoft (OBSERVED in listings of M0).
+**SUA.** How its x64 programs handled C++ exceptions was UNKNOWN when this plan was written. The [answers](#the-same-questions-to-sua-before-b6-and-c5-are-fixed) came on 2027-01-02. Its SDK has a `libstdc++.a` and a header `eh.h` in the style of Microsoft (OBSERVED in listings of M0).
 
 ## Which run-time library
 
@@ -176,15 +176,17 @@ One small program with image subsystem 7 and only `ntdll.dll` repeats B1, B3, B4
 
 ### The same questions to SUA, before B6 and C5 are fixed
 
-A short C++ program, built with the original tools on the Windows 8 VM, can show what SUA x64 did. It uses copies in a temporary folder, as before, and the owner types the password. **It needs its own approval.**
+A short C++ program, built with the original tools on the Windows 8 VM, can show what SUA x64 did. It uses copies in a temporary folder, as before. **It ran on 2027-01-02**, each job with its own approval: the controls twice, then all cases once. Another run needs a new approval.
 
 SUA is the [baseline for behaviour](../../PROGRESS.md#current-state). So two things are kept apart, and neither replaces the other:
 
 | Question | What C++ requires | What SUA x64 did |
 | --- | --- | --- |
-| B6a: nobody catches the exception | `std::terminate` is called. Whether destructors run before that is the choice of the implementation | UNKNOWN: did `terminate` run, and with which signal or exit code did the program end? |
-| B6b, B6c: `noexcept`, and a throw on the way back | `std::terminate` is called | UNKNOWN. If its compiler does not know `noexcept`, `throw()` is the old form |
-| C5: a bad memory access inside `catch(...)` | Nothing. It is undefined behaviour | UNKNOWN: did `catch(...)` catch it, or did the program get `SIGSEGV`? |
+| B6a: nobody catches the exception | `std::terminate` is called. Whether destructors run before that is the choice of the implementation | **First thread:** the own terminate handler runs, and no destructor before it. Without an own handler, the parent sees exit status 3. **Second thread:** the worker's handler recorded nothing, and the parent sees signal 7. Whether the handler was called is UNKNOWN |
+| B6b, B6c: `noexcept`, and a throw on the way back | `std::terminate` is called | **B6b has no answer from SUA**, because its compiler does not know `noexcept`. An exception passes through a function with `throw()`, the old form, and can be caught. **B6c:** the own terminate handler runs |
+| C5: a bad memory access inside `catch(...)` | Nothing. It is undefined behaviour | `catch(...)` did not catch it. The program got `SIGSEGV`, or its handler for it ran |
+
+**The right column is OBSERVED with [`sua-cpp-exceptions`](../../../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers), 2027-01-02: one job, two builds, x64, both with the same result.** It is valid for the model `/EHsc`, which SUA's `cc` adds to every C++ source. Writing it showed that the question for C5 was not complete. In Microsoft's compiler, the option `/EH` decides whether `catch(...)` catches a bad memory access. The right column asks for the model that `cc` gives, `EHsc`. The other two are an optional experiment for later. Each build has to prove its model before it is started.
 
 Stage 2 can test the middle column without SUA. **What PIF should do in the cases of the right column is fixed only after the measurement.**
 
@@ -221,8 +223,8 @@ From the reviews of T1:
 | Tools | The installed Clang 20.1.8, MSVC and Windows SDK. **No download and no installation** |
 | Machine | The host. No administrator rights, no setting of Windows is changed |
 | Risk | Some test programs end on purpose with an error. They are ordinary processes |
-| Approved | Stage 1 only. It is done and accepted |
-| Approval later, one by one | Stages 2 and 3, with the test library. Stage 4. The SUA program. Any download for way B |
+| Approved and done | Stage 1, accepted. The [SUA program](../../../tests/compat/sua-cpp-exceptions/README.md) on the Windows 8 VM on 2027-01-02: the five controls twice, then the full job once, accepted |
+| Approval later, one by one | Stages 2 and 3, with the test library. Stage 4. Another run of the SUA program. Any download for way B |
 
 ## Not covered
 

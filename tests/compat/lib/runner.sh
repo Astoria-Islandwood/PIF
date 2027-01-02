@@ -1,8 +1,10 @@
 # Shared by the compatibility tests. A run.sh sets PATH and "here", sets PROGRAM (name of the C file without .c) and
 # OBSERVATIONS (number of lines in expected.txt), sources this file and calls start with a new work directory.
+# A program that is not in C also sets SOURCE, the name of its source file.
 #
 # Everything goes to WORK/result.txt. "finished failures=0" as its last line is the only passing result.
 VC=${VC:-"/dev/fs/C/Program Files (x86)/Microsoft Visual Studio 11.0"}
+SOURCE=${SOURCE:-$PROGRAM.c}
 failures=0
 
 fail()
@@ -22,7 +24,7 @@ start() # work directory
 {
     mkdir "$1" && cd "$1" || exit 1
     exec > result.txt 2>&1
-    for file in $PROGRAM.c expected.txt; do
+    for file in $SOURCE expected.txt; do
         tr -d '\r' < "$here/$file" > $file && [ -s $file ] || give_up "cannot prepare $file"
     done
 }
@@ -36,7 +38,7 @@ build() # name, x86 or amd64, options...; succeeds only if a new program exists
     esac
     (
         PATH="$bin:$VC/VC/bin:$VC/Common7/IDE:/bin:/usr/bin"; C89_COMPILER="$bin/cl.exe"; export PATH C89_COMPILER
-        cc -m $machine "$@" -D_ALL_SOURCE -o "$name" $PROGRAM.c > "$name.log" 2>&1
+        cc -m $machine "$@" -D_ALL_SOURCE -o "$name" $SOURCE > "$name.log" 2>&1
     )
     status=$?
     tr -d '\r' < "$name.log" | egrep -i 'error|warning|unresolved'
@@ -44,10 +46,11 @@ build() # name, x86 or amd64, options...; succeeds only if a new program exists
     [ $status -eq 0 ] && [ -f "$name" ]
 }
 
-run() # name; leaves name.out and name.status
+run() # name, arguments of the program...; leaves name.out and name.status
 {
-    mkdir "dir-$1" || return 1
-    (cd "dir-$1" && "../$1" > "../$1.out"; echo $? > "../$1.status")
+    program=$1; shift
+    mkdir "dir-$program" || return 1
+    (cd "dir-$program" && "../$program" "$@" > "../$program.out"; echo $? > "../$program.status")
 }
 
 check() # name, pointer bits, file with the expected observations; prints the reason and fails if anything is wrong

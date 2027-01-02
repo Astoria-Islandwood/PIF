@@ -90,12 +90,14 @@ with a `long` of 4 exchange data correctly through an interface with fixed width
 For group T2, C++ exceptions, there is a [plan](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) in four stages. It was reviewed, and T2-PLAN-01 to -05 are corrected. **Stage 1 is accepted by the owner on 2027-01-02. All seven findings about the reader, T2-S1-01 to -07, are closed: the [test](../tests/abi/lp64-exceptions/README.md) passed on the host on 2027-01-01.** It compiles, links with stubs and reads. Nothing that it builds is started, so no exception was run yet.
 The tables are right, but only with the option `-fseh-exceptions` and the linker `lld-link -lldmingw`. The linker of MSVC refuses C++ objects with inline functions that need a table. `thread_local` is refused.
 
+To ask how SUA x64 handled C++ exceptions, the test [`sua-cpp-exceptions`](../tests/compat/sua-cpp-exceptions/README.md) was written on 2027-01-02. The reviews found seven problems in its checks, T2-SUA-01 to -07. All are closed. The review of the full run found three in the wording, T2-SUA-08 to -10, which are corrected. **The run is accepted by the owner on 2027-01-02.** **The five controls ran twice on the VM and gave the predicted lines. The [second run](../tests/compat/sua-cpp-exceptions/README.md#second-run-the-controls) passed.** In the first one, six self-tests of the script did not fit SUA's `cc` and `sed`. `cc` adds `/EHsc` to every C++ source, so an ordinary SUA program has this model. The script is corrected and now uses only this model. **All cases then ran once, without and with `-O`, and both gave the same [answers](../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers).** After an exception that nobody catches, the program's terminate handler runs on the first thread. On a second thread, the worker's handler recorded nothing, and the parent saw signal 7. Without an own handler, on the first thread, the parent saw exit status 3. `catch(...)` does not catch a bad memory access. Three predictions were wrong.
+
 ## Next tasks
 
 1. M2: the work is paused after step 9. The owner decides about the [registration test](research/windows11/REGISTRATION-TEST-PLAN.md), its machine and the downloads. M2 asks how
    Windows 11 can register PIF and start POSIX programs. The [direction](ROADMAP.md#direction-for-m2) keeps
    the native subsystem as the goal. The [M1 report](milestones/M1-REPORT.md#recommended-next-milestone) proposes the first probes.
-2. Data model: T1 is accepted. Next in the order is T2, C++ exceptions. Stage 1 of the [plan](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) is accepted, and the work is paused before stage 2. Before stage 2 starts a program, the reader needs [two additions](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md#result-of-stage-1). Stages 2 and 3, and the program for SUA, each need the approval of the owner. The data model (Q10) must be settled before M3
+2. Data model: T1 is accepted. Next in the order is T2, C++ exceptions. Stage 1 of the [plan](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md) is accepted, and the work is paused before stage 2. Before stage 2 starts a program, the reader needs [two additions](research/posix/CPP-EXCEPTIONS-TEST-PLAN.md#result-of-stage-1). Stages 2 and 3 each need the approval of the owner. The [program for SUA](../tests/compat/sua-cpp-exceptions/README.md) ran completely on the VM. Its answers are in the plan. What PIF does in these cases is not decided. Separate and optional, for later: the models `none` and `EHa`. The data model (Q10) must be settled before M3
    fixes any public type.
 
 ## Check again after all milestones
@@ -795,3 +797,125 @@ That two files can be linked proves little. The finished file has to be read, an
 **Not done.** No exception was run, nothing was downloaded, the VM was not used. ADR-001 stays Proposed.
 
 **Accepted.** The owner accepted stage 1 on 2027-01-02. Stages 2 to 4, the program for SUA and every download still need their own approval.
+
+### 2027-01-02, twenty-eighth session: program for SUA, for review only
+
+**Completed.** Stage 1 was pushed (`3c7d5da`). The owner chose to ask SUA first, and asked for the program without a run. The new test `sua-cpp-exceptions` has 13 cases in a process each: five controls, and eight questions for B6a to B6c and C5. The predictions were written before the program.
+
+**Found while writing it**
+
+- For C5 there is not one answer. Microsoft's `/EH` option decides whether `catch(...)` catches a bad memory access (documented; the host compiler marks its tables accordingly). So the program is built without the option, with `/EHsc` and with `/EHa`.
+- `throw()` is not a replacement for `noexcept` here. Microsoft leaves it undefined when an exception leaves such a function, and the host compiler gives the function no table.
+- In the code of the SUA server, an exception code without a rule of its own becomes signal 7. So the prediction for an exception that nobody catches is signal 7 without `std::terminate` (INFERRED). The startup code in SUA's `libstdc++.a` was not read and could change this.
+- For such an exception, the server also writes into the Windows event log (static). A run would leave entries on the VM.
+
+**Checked on the host.** The program compiles in all three models, and its tables are as predicted. This found one error: a function had the name of a type in `<exception>`. The script was tried with a stand-in for the compiler and rejects eleven damaged cases. The shared `runner.sh` has one new setting. Four older tests give the compiler the same commands as before, up to the first build; they were not run again.
+
+**Not done.** No program was started, the VM was not used, nothing is committed.
+
+### 2027-01-02, twenty-ninth session: first review of the program for SUA
+
+**Completed.** All four findings were reproduced and corrected.
+
+- **T2-SUA-01:** A failed `pthread_create` and a time limit were reported as findings about SUA. Now each case has to be there exactly once, and such cases are `NOT VALID` with their name. This includes `signal:14`, the alarm of the case itself.
+- **T2-SUA-02:** A build with `/EHa` in place of `/EHsc` passed. Now the listing of the compiler and the command of `cc` have to show the model, for all six builds.
+- **T2-SUA-03:** An error in another file counted as "does not know `noexcept`". Now there is a short program with a counterpart that has to compile, and the file, the line and the word are checked.
+- **T2-SUA-04:** The handler for `SIGSEGV` now only uses `write` and `_exit`.
+- **Wording:** signal 7 does not prove that `std::terminate` was never called. `throw()` does not answer the question about `noexcept`.
+- **Job:** it stops the test at its next step, and removes the directory only after its processes have ended. `psxrun.exe` ends before the shell that it starts (M1), so waiting for it would prove nothing.
+
+**Lesson.** The own self-tests damaged only what the script already looked at. Two sources for the model, and damage at the level of the build, showed more: a build in which `cc` itself adds `/EHsc` was called invalid, but still printed findings. That is corrected too.
+
+**Checked on the host.** 21 damaged builds are rejected for the right reason, in a script with a stand-in for `cc` and real listings of the host compiler. For the five older tests, `job.py` makes the same jobs as before. **Not done:** the C++ program was not started, the VM was not used, nothing is committed.
+
+### 2027-01-02, thirtieth session: second review of the program for SUA
+
+**Completed.** The review closed T2-SUA-03 and -04. The other findings were reproduced and corrected.
+
+- **T2-SUA-01:** A case that ended before it reached its throw still counted as a finding. Now each case has to record that it reached what it is about, and has to have the right kind, control or question.
+- **T2-SUA-02:** A quoted or tab-separated `/EHa` passed, and so did doubled tables in place of missing ones. Both are rejected now. Two more were found while correcting this: an option file (`@file`), and a quote inside an option.
+- **T2-SUA-05:** The job asked for the removal of its directory although it had never seen the shell. Now the directory stays in that case.
+- **T2-SUA-06:** Without its setting, the program ran all cases. Now the five controls are the default, and all cases need an explicit word.
+
+**Lesson.** A setting that gets lost must lead to less, not to more. An end that was not seen is not an end. Running the script in a second shell found an error that no review had found: `echo` can change Windows paths.
+
+**Checked on the host.** 26 damaged builds and five situations of the job. For the five older tests, `job.py` makes the same jobs as before. **Not done:** the C++ program was not started. On the VM, no test ran. The link was only checked, with short read-only commands, one of them not from this session. Nothing is committed.
+
+### 2027-01-02, thirty-first session: third review of the program for SUA
+
+**Completed.** The review closed T2-SUA-01 and -06. The rest was reproduced and corrected.
+
+- **T2-SUA-05:** The job found the shell once. Then the list of processes gave the same ID without a time of creation, and the job took the shell for ended. The same happened when the list left it out. Now the job opens each process when it finds it, and Windows says whether it has ended.
+- **T2-SUA-02:** A second command `CL.EXE /c /EHa`, or one without `/c`, was overlooked. Now the log may name the compiler only once, in any spelling.
+- **T2-SUA-01, small rest:** A line such as `thrown signal:bogus` counted as a finding. Now only words that the program can print are accepted, and `exit:handler-ran` needs the event `handler-ran`.
+
+**Lesson.** That something is missing in a list is not a fact about it. Ask the system about the thing itself.
+
+**Checked on the host.** 29 damaged builds and eleven situations of the job. The previous version fails the two new situations in which the shell disappears from the list. For the five older tests, `job.py` makes the same jobs as before. **Not done:** the C++ program was not started, the VM was not used, nothing is committed.
+
+### 2027-01-02, thirty-second session: fourth review of the program for SUA
+
+**Completed.** The review closed T2-SUA-02, and T2-SUA-05 for the shell. It recommends one run with the five controls. One rest of T2-SUA-05 was reproduced and corrected.
+
+- **T2-SUA-05:** The shell had ended, and a child that the job could not open was missing in one list of processes. The job took the child for ended and asked for the removal while it was running. Now the list only helps to find processes. An end is confirmed by an open handle, or by error 87 from Windows: no process has this ID.
+
+**Checked on the host.** Seventeen situations of the job. In a first parallel run, four failed because their programs had really ended before the job looked. With longer programs and a check of the job's own process IDs they pass. `run.sh` did not change, so the 29 damaged builds were not repeated. For the five older tests, `job.py` makes the same jobs as before. **Not done:** the C++ program was not started, no test ran on the VM, nothing is committed.
+
+### 2027-01-02, thirty-third session: the five controls on the VM
+
+**Completed.** A review closed T2-SUA-05. The owner approved one build and the five controls. All five gave the predicted lines, and the model `EHsc` was confirmed. The job removed its directory, and the VM was the same as before.
+
+**The job failed, because of six self-tests of the script.** Both causes were reproduced on the host. `cc` adds `/EHsc` itself, and SUA's `sed` keeps the carriage return. The [page of the test](../tests/compat/sua-cpp-exceptions/README.md#first-run-the-controls) has the details.
+
+**Found.** An ordinary C++ program built with SUA's `cc` has the model `EHsc`, not `none` as expected. The builds `none` and `EHa` of the full run cannot get their model through `CL`.
+
+**Lesson.** The stand-in for `cc` on the host was written from a command for a C source. Read the real tool, or look at a real command of the same kind, before a stand-in replaces it.
+
+**Not done:** the script is not corrected yet, the eight questions were not run, and nothing is committed.
+
+### 2027-01-02, thirty-fourth session: the script corrected after the first run
+
+**Decided by the owner.** What SUA's `cc` gives by default, `/EHsc`, is the baseline. `none` and `EHa` are optional, and outside the normal run.
+
+**Completed on the host.**
+
+- The model is confirmed before a program is started, without and with `-O`. Before, the program ran first.
+- The script no longer sets a model. It requires the `/EHsc` that `cc` adds.
+- A listing that cannot be read is reported first. A listing of `EHa` with `/EHsc` in the command is reported as a conflict.
+- The damaged copies are made without carriage returns.
+
+**Checked.** With the command saved from the VM, and a `sed` that keeps carriage returns, the earlier script gives the same six failures as on the VM. The corrected one passes, and rejects 30 damaged builds. Nine copies with a weakened check fail their self-tests; one of them passed at first, and a self-test was corrected for it. In the jobs, only `run.sh` changed. **Not done:** the corrected script was not run on the VM, and nothing is committed.
+
+### 2027-01-02, thirty-fifth session: one more gap in the check of the model
+
+**Completed on the host.** A review found T2-SUA-07: the script looked for `/EHsc` in the whole log. So `echo /EHsc` or a `link.exe` line confirmed the model, although the command of the compiler had no such option. It was reproduced, with two more variants: `/EHsc` after a `;` in the same line, and before the name of the compiler. Now the option has to follow the name of the compiler in the same command. The log of the run on the VM has it there, so its five observations do not change.
+
+**Checked.** All four variants end with `MODEL NOT CONFIRMED`, and the program is not started. 34 damaged builds are rejected, and twelve copies with a weakened check fail their self-tests. Only `run.sh` changed in the job. **Not done:** the corrected script was not run on the VM, and nothing is committed.
+
+### 2027-01-02, thirty-sixth session: the controls pass on the VM
+
+**Completed.** A review closed T2-SUA-07, and the owner approved one repeat of the controls. **The job passed:** the five predicted lines, the model confirmed before the start, and all 36 self-tests with SUA's own tools. The directory was removed, and the VM was the same as before.
+
+**Checked before on the host.** 34 damaged builds are rejected, and twelve copies with a weakened check fail their self-tests.
+
+**Open.** The review found one small gap: an `echo` of a whole compiler command would count as the command. It is not in the logs of the VM, and has to be corrected before the full run. **Not done:** the eight questions were not run, and nothing is committed.
+
+### 2027-01-02, thirty-seventh session: the questions to SUA are answered
+
+**Completed.** One gap in the check of the model was closed: `echo` or `printf` with a whole compiler command was taken for the command. Now a line has to start with the exact path of the compiler. 40 damaged builds are rejected, thirteen copies with a weakened check fail their self-tests, and the unchanged logs of both earlier runs pass. Then the full job ran once, approved by the owner.
+
+**Result** (OBSERVED, two builds with the same lines): see the [table](../tests/compat/sua-cpp-exceptions/README.md#full-run-the-answers). Five of eight predictions were right. The three wrong ones are about `std::terminate`: on the first thread the program's own handler ran, and without one the parent saw exit status 3, not a signal. This is consistent with one documented path of Microsoft's [`abort`](https://learn.microsoft.com/cpp/c-runtime-library/reference/abort), if Windows Error Reporting is not invoked. Which function SUA's library calls is UNKNOWN.
+
+**The job ended with `JOB FAILED` only because of these three predictions.** All controls and all 44 self-tests passed. The VM was the same as before, except for three new entries in its event log.
+
+**Open.** The worker's handler recorded nothing. Whether it was called, and why the two threads differ, is UNKNOWN. Startup code in `libstdc++.a` is only a HYPOTHESIS, because it was not read. B6b has no answer from SUA. What PIF should do is not decided, and ADR-001 stays Proposed. **Not done:** nothing is committed.
+
+### 2027-01-02, thirty-eighth session: the run on SUA is accepted
+
+**Completed.** The review compared the saved output with the predictions and found no reason to repeat the job. It closed the gap with `echo` and `printf`. Three corrections in the documents:
+
+- **T2-SUA-08:** "Its handler does not run" said more than the test shows. The worker recorded `thrown`, and the parent saw signal 7. So now: the worker's handler recorded nothing. The cause is a HYPOTHESIS, no longer INFERRED.
+- **T2-SUA-09:** Exit status 3 is what the parent saw. That SUA's library calls an `abort` like that of Microsoft is UNKNOWN.
+- **T2-SUA-10:** The plan still listed the run under later approvals. It now records the controls and the full job as done.
+
+**Checked.** The sentences were compared with the raw output. `expected.txt` keeps the original predictions. No code changed and nothing ran on the VM. The owner approved a local commit. **Not done:** nothing is pushed, and stage 2 is not started.
